@@ -1,10 +1,10 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Copy, Loader2, MousePointerClick, Palette, Trash2, Type, Upload } from "lucide-react";
+import { Copy, Loader2, MousePointerClick, QrCode, Trash2, Type, Upload } from "lucide-react";
 import NextImage from "next/image";
 import { useEffect, useState, useRef } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import * as z from "zod";
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -20,34 +20,59 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import placeholderImages from "@/lib/placeholder-images.json";
 
-const elementConfigSchema = z.object({
+const qrConfigSchema = z.object({
+  x: z.coerce.number(),
+  y: z.coerce.number(),
+  size: z.coerce.number().min(1),
+});
+
+const contentItemSchema = z.object({
+  id: z.string(),
+  text: z.string(),
   x: z.coerce.number(),
   y: z.coerce.number(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Must be a hex color"),
   fontSize: z.coerce.number().min(1),
   fontWeight: z.string(),
+  fontFamily: z.string(),
+  maxLength: z.coerce.number().optional(),
+  maxLines: z.coerce.number().optional(),
 });
+
 
 const formSchema = z.object({
   orientation: z.enum(['vertical', 'horizontal']),
-  previewName: z.string().min(1, 'Name is required.'),
-  previewTicketCode: z.string().min(1, 'Ticket code is required.'),
-  config: z.object({
-    name: elementConfigSchema,
-    ticketCode: elementConfigSchema,
-  }),
+  previewData: z.record(z.string()),
+  qr: qrConfigSchema,
+  content: z.array(contentItemSchema),
 });
 
 type FormValues = z.infer<typeof formSchema>;
+type ContentItem = z.infer<typeof contentItemSchema>;
 
-const verticalDefaultConfig: FormValues['config'] = {
-  name: { x: 40, y: 250, color: "#000000", fontSize: 24, fontWeight: "bold" },
-  ticketCode: { x: 40, y: 300, color: "#333333", fontSize: 18, fontWeight: "normal" }
+
+const verticalDefaultConfig: Omit<FormValues, 'orientation'> = {
+  previewData: {
+    name: "John Doe",
+    ticket_code: "TKT-12345-ABC",
+  },
+  qr: { x: 200, y: 150, size: 100 },
+  content: [
+    { id: 'name', text: "{{name}}", x: 200, y: 300, color: "#000000", fontSize: 24, fontWeight: "bold", fontFamily: 'Inter', maxLines: 1, maxLength: 20 },
+    { id: 'ticket_code', text: "{{ticket_code}}", x: 200, y: 350, color: "#333333", fontSize: 18, fontWeight: "normal", fontFamily: 'Inter', maxLines: 1, maxLength: 20 },
+  ]
 };
 
-const horizontalDefaultConfig: FormValues['config'] = {
-  name: { x: 50, y: 100, color: "#000000", fontSize: 24, fontWeight: "bold" },
-  ticketCode: { x: 50, y: 150, color: "#333333", fontSize: 18, fontWeight: "normal" }
+const horizontalDefaultConfig: Omit<FormValues, 'orientation'> = {
+  previewData: {
+    name: "John Doe",
+    ticket_code: "TKT-12345-ABC",
+  },
+  qr: { x: 700, y: 200, size: 100 },
+  content: [
+    { id: 'name', text: "{{name}}", x: 150, y: 150, color: "#000000", fontSize: 32, fontWeight: "bold", fontFamily: 'Inter', maxLines: 1, maxLength: 20 },
+    { id: 'ticket_code', text: "{{ticket_code}}", x: 150, y: 220, color: "#333333", fontSize: 20, fontWeight: "normal", fontFamily: 'Inter', maxLines: 1, maxLength: 20 },
+  ]
 };
 
 export function PassEditor() {
@@ -56,29 +81,51 @@ export function PassEditor() {
   const [uploadedImage, setUploadedImage] = useState<string | null>(placeholderImages.placeholderImages[0].imageUrl);
   const [imageDimensions, setImageDimensions] = useState({ width: 400, height: 600 });
   const [jsonOutput, setJsonOutput] = useState("");
-  const [pickingFor, setPickingFor] = useState<keyof FormValues['config'] | null>(null);
+  const [pickingFor, setPickingFor] = useState<{type: 'qr' | 'content', index?: number} | null>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       orientation: 'vertical',
-      previewName: "John Doe",
-      previewTicketCode: "TKT-12345-ABC",
-      config: verticalDefaultConfig,
+      ...verticalDefaultConfig,
     },
   });
 
-  const watchedConfig = form.watch('config');
-  const watchedOrientation = form.watch('orientation');
+  const { fields: contentFields, append: appendContent, remove: removeContent } = useFieldArray({
+    control: form.control,
+    name: "content",
+  });
+
+  const watchedFormValues = form.watch();
+  const watchedOrientation = watchedFormValues.orientation;
 
   useEffect(() => {
-    setJsonOutput(JSON.stringify(watchedConfig, null, 2));
-  }, [watchedConfig]);
+    const { orientation, qr, content, ...rest } = watchedFormValues;
+    const finalJson = {
+      qr: {
+        position: `${qr.x},${qr.y}`,
+        box_size: Math.round(qr.size / 11).toString(), // Example conversion
+        border: "1",
+      },
+      content: content.map(item => ({
+        text: item.text,
+        max_len: item.maxLength?.toString() || "20",
+        position: `${item.x},${item.y}`,
+        font_size: item.fontSize.toString(),
+        font_type: `${item.fontFamily}-${item.fontWeight}.ttf`, // Example mapping
+        max_lines: item.maxLines?.toString() || "1",
+        font_color: item.color,
+      })),
+      file_path: "event/...",
+    };
+    setJsonOutput(JSON.stringify(finalJson, null, 2));
+  }, [watchedFormValues]);
 
   useEffect(() => {
     form.reset({
       ...form.getValues(),
-      config: watchedOrientation === 'vertical' ? verticalDefaultConfig : horizontalDefaultConfig,
+      ...(watchedOrientation === 'vertical' ? verticalDefaultConfig : horizontalDefaultConfig),
+      orientation: watchedOrientation,
     });
     const newDims = watchedOrientation === 'vertical' ? { width: 400, height: 600 } : { width: 800, height: 400 };
     setImageDimensions(newDims);
@@ -87,6 +134,7 @@ export function PassEditor() {
         ? 'https://picsum.photos/seed/passforge1/400/600'
         : 'https://picsum.photos/seed/passforge2/800/400'
     );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchedOrientation]);
 
 
@@ -117,11 +165,16 @@ export function PassEditor() {
     const x = Math.round(e.clientX - rect.left);
     const y = Math.round(e.clientY - rect.top);
 
-    form.setValue(`config.${pickingFor}.x`, x);
-    form.setValue(`config.${pickingFor}.y`, y, { shouldValidate: true, shouldDirty: true });
+    if (pickingFor.type === 'qr') {
+      form.setValue(`qr.x`, x);
+      form.setValue(`qr.y`, y, { shouldValidate: true, shouldDirty: true });
+    } else if (pickingFor.type === 'content' && pickingFor.index !== undefined) {
+      form.setValue(`content.${pickingFor.index}.x`, x);
+      form.setValue(`content.${pickingFor.index}.y`, y, { shouldValidate: true, shouldDirty: true });
+    }
 
     toast({
-      title: `Position Updated for ${pickingFor}`,
+      title: `Position Updated for ${pickingFor.type}`,
       description: `Set to X: ${x}, Y: ${y}`,
     });
 
@@ -134,7 +187,15 @@ export function PassEditor() {
       .catch(() => toast({ variant: "destructive", title: "Failed to copy JSON." }));
   };
 
-  const formValues = form.watch();
+  const getPickingForLabel = () => {
+    if (!pickingFor) return "A real-time preview of your event pass.";
+    if (pickingFor.type === 'qr') return 'Click on the pass to set position for "QR Code"';
+    if (pickingFor.type === 'content' && pickingFor.index !== undefined) {
+      const fieldName = watchedFormValues.content[pickingFor.index]?.text.replace(/{{|}}/g, "") || `Element ${pickingFor.index + 1}`;
+      return `Click on the pass to set position for "${fieldName}"`;
+    }
+    return "Click on the pass to set position.";
+  }
 
   return (
     <Form {...form}>
@@ -194,28 +255,20 @@ export function PassEditor() {
               <CardDescription>Enter sample data to see on the pass.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <FormField
-                control={form.control}
-                name="previewName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Full Name</FormLabel>
-                    <FormControl><Input placeholder="e.g., Jane Smith" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="previewTicketCode"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Ticket Code</FormLabel>
-                    <FormControl><Input placeholder="e.g., EVT-98765-XYZ" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {Object.keys(watchedFormValues.previewData).map((key) => (
+                 <FormField
+                    key={key}
+                    control={form.control}
+                    name={`previewData.${key}`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="capitalize">{key.replace('_', ' ')}</FormLabel>
+                        <FormControl><Input placeholder={`e.g., Sample ${key}`} {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+              ))}
             </CardContent>
           </Card>
         </div>
@@ -225,7 +278,7 @@ export function PassEditor() {
             <CardHeader>
               <CardTitle>Live Preview</CardTitle>
               <CardDescription>
-                {pickingFor ? `Click on the pass to set position for "${pickingFor}"` : "A real-time preview of your event pass."}
+                {getPickingForLabel()}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -251,18 +304,32 @@ export function PassEditor() {
                       className="object-contain"
                       data-ai-hint="event ticket"
                     />
-                    {Object.entries(formValues.config).map(([key, value]) => {
-                      const text = key === 'name' ? formValues.previewName : formValues.previewTicketCode;
+                     <div
+                        className="absolute flex items-center justify-center bg-white p-1"
+                        style={{
+                          top: `${watchedFormValues.qr.y}px`,
+                          left: `${watchedFormValues.qr.x}px`,
+                          width: `${watchedFormValues.qr.size}px`,
+                          height: `${watchedFormValues.qr.size}px`,
+                          transform: 'translate(-50%, -50%)',
+                        }}
+                      >
+                        <QrCode className="w-full h-full text-black" />
+                      </div>
+                    {contentFields.map((item, index) => {
+                      const textKey = item.text.replace(/{{|}}/g, "");
+                      const text = watchedFormValues.previewData[textKey] || item.text;
                       return (
                         <span
-                          key={key}
+                          key={item.id}
                           className="absolute whitespace-nowrap transition-all duration-200"
                            style={{
-                            top: `${value.y}px`,
-                            left: `${value.x}px`,
-                            color: value.color,
-                            fontSize: `${value.fontSize}px`,
-                            fontWeight: value.fontWeight,
+                            top: `${item.y}px`,
+                            left: `${item.x}px`,
+                            color: item.color,
+                            fontSize: `${item.fontSize}px`,
+                            fontWeight: item.fontWeight,
+                            fontFamily: item.fontFamily,
                             transform: 'translate(-50%, -50%)',
                             textShadow: '0 1px 3px rgba(0,0,0,0.1)',
                           }}
@@ -289,31 +356,72 @@ export function PassEditor() {
               <CardDescription>Fine-tune each dynamic element.</CardDescription>
             </CardHeader>
             <CardContent>
-              <Accordion type="multiple" defaultValue={['name', 'ticketCode']} className="w-full">
-                {Object.keys(formValues.config).map((key) => {
-                  const typedKey = key as keyof FormValues['config'];
+              <Accordion type="multiple" defaultValue={['qr', ...contentFields.map(f => f.id)]} className="w-full">
+                <AccordionItem value="qr">
+                   <AccordionTrigger>QR Code</AccordionTrigger>
+                   <AccordionContent className="space-y-4 pt-2">
+                     <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="qr.x"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>X Position</FormLabel>
+                              <FormControl><Input type="number" {...field} onFocus={() => setPickingFor({type: 'qr'})} /></FormControl>
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="qr.y"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Y Position</FormLabel>
+                              <FormControl><Input type="number" {...field} onFocus={() => setPickingFor({type: 'qr'})} /></FormControl>
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      <FormDescription className="flex items-center gap-2 text-xs">
+                        <MousePointerClick className="h-4 w-4" />
+                        Focus a field and click the preview to set position.
+                      </FormDescription>
+                      <Separator />
+                      <FormField
+                          control={form.control}
+                          name="qr.size"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Size (px)</FormLabel>
+                              <FormControl><Input type="number" {...field} /></FormControl>
+                            </FormItem>
+                          )}
+                        />
+                   </AccordionContent>
+                </AccordionItem>
+                {contentFields.map((item, index) => {
                   return (
-                    <AccordionItem value={key} key={key}>
-                      <AccordionTrigger className="capitalize">{key.replace(/([A-Z])/g, ' $1')}</AccordionTrigger>
+                    <AccordionItem value={item.id} key={item.id}>
+                      <AccordionTrigger className="capitalize">{item.text.replace(/{{|}}/g, '').replace(/_/g, ' ')}</AccordionTrigger>
                       <AccordionContent className="space-y-4 pt-2">
                         <div className="grid grid-cols-2 gap-4">
                           <FormField
                             control={form.control}
-                            name={`config.${typedKey}.x`}
+                            name={`content.${index}.x`}
                             render={({ field }) => (
                               <FormItem>
                                 <FormLabel>X Position</FormLabel>
-                                <FormControl><Input type="number" {...field} onFocus={() => setPickingFor(typedKey)} /></FormControl>
+                                <FormControl><Input type="number" {...field} onFocus={() => setPickingFor({type: 'content', index})} /></FormControl>
                               </FormItem>
                             )}
                           />
                           <FormField
                             control={form.control}
-                            name={`config.${typedKey}.y`}
+                            name={`content.${index}.y`}
                             render={({ field }) => (
                               <FormItem>
                                 <FormLabel>Y Position</FormLabel>
-                                <FormControl><Input type="number" {...field} onFocus={() => setPickingFor(typedKey)} /></FormControl>
+                                <FormControl><Input type="number" {...field} onFocus={() => setPickingFor({type: 'content', index})} /></FormControl>
                               </FormItem>
                             )}
                           />
@@ -325,7 +433,7 @@ export function PassEditor() {
                         <Separator />
                         <FormField
                             control={form.control}
-                            name={`config.${typedKey}.fontSize`}
+                            name={`content.${index}.fontSize`}
                             render={({ field }) => (
                               <FormItem>
                                 <FormLabel>Font Size (px)</FormLabel>
@@ -335,7 +443,7 @@ export function PassEditor() {
                           />
                         <FormField
                           control={form.control}
-                          name={`config.${typedKey}.color`}
+                          name={`content.${index}.color`}
                           render={({ field }) => (
                             <FormItem>
                               <FormLabel>Color</FormLabel>
@@ -378,3 +486,5 @@ export function PassEditor() {
     </Form>
   );
 }
+
+    
