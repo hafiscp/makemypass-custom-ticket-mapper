@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Copy, Loader2, MousePointerClick, QrCode, Trash2, Type, Upload } from "lucide-react";
+import { Copy, Loader2, MousePointerClick, QrCode, Trash2, Upload } from "lucide-react";
 import NextImage from "next/image";
 import { useEffect, useState, useRef } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
@@ -56,10 +56,10 @@ const verticalDefaultConfig: Omit<FormValues, 'orientation'> = {
     name: "John Doe",
     ticket_code: "TKT-12345-ABC",
   },
-  qr: { x: 200, y: 150, size: 100 },
+  qr: { x: 595, y: 1323, size: 121 }, // box_size 11 * 11
   content: [
-    { id: 'name', text: "{{name}}", x: 200, y: 300, color: "#000000", fontSize: 24, fontWeight: "bold", fontFamily: 'Inter', maxLines: 1, maxLength: 20 },
-    { id: 'ticket_code', text: "{{ticket_code}}", x: 200, y: 350, color: "#333333", fontSize: 18, fontWeight: "normal", fontFamily: 'Inter', maxLines: 1, maxLength: 20 },
+    { id: 'name', text: "{{name}}", x: 228, y: 1360, color: "#ffffff", fontSize: 43, fontWeight: "500", fontFamily: 'Gilroy', maxLength: 16, maxLines: 2 },
+    { id: 'ticket_code', text: "{{ticket_code}}", x: 228, y: 1515, color: "#ffffff", fontSize: 43, fontWeight: "500", fontFamily: 'Gilroy', maxLength: 12, maxLines: 2 },
   ]
 };
 
@@ -68,10 +68,10 @@ const horizontalDefaultConfig: Omit<FormValues, 'orientation'> = {
     name: "John Doe",
     ticket_code: "TKT-12345-ABC",
   },
-  qr: { x: 700, y: 200, size: 100 },
+  qr: { x: 222, y: 561, size: 121 }, // box_size 11 * 11
   content: [
-    { id: 'name', text: "{{name}}", x: 150, y: 150, color: "#000000", fontSize: 32, fontWeight: "bold", fontFamily: 'Inter', maxLines: 1, maxLength: 20 },
-    { id: 'ticket_code', text: "{{ticket_code}}", x: 150, y: 220, color: "#333333", fontSize: 20, fontWeight: "normal", fontFamily: 'Inter', maxLines: 1, maxLength: 20 },
+    { id: 'name', text: "{{name}}", x: 606, y: 645, color: "#ffffff", fontSize: 45, fontWeight: "500", fontFamily: 'Gilroy', maxLength: 51, maxLines: 2 },
+    { id: 'ticket_code', text: "{{ticket_code}}", x: 606, y: 793, color: "#ffffff", fontSize: 45, fontWeight: "500", fontFamily: 'Gilroy', maxLength: 51, maxLines: 2 },
   ]
 };
 
@@ -103,20 +103,20 @@ export function PassEditor() {
     const { orientation, qr, content, ...rest } = watchedFormValues;
     const finalJson = {
       qr: {
-        position: `${qr.x},${qr.y}`,
-        box_size: Math.round(qr.size / 11).toString(), // Example conversion
+        position: `${Math.round(qr.x)},${Math.round(qr.y)}`,
+        box_size: Math.round(qr.size / 11).toString(),
         border: "1",
       },
       content: content.map(item => ({
         text: item.text,
         max_len: item.maxLength?.toString() || "20",
-        position: `${item.x},${item.y}`,
+        position: `${Math.round(item.x)},${Math.round(item.y)}`,
         font_size: item.fontSize.toString(),
-        font_type: `${item.fontFamily}-${item.fontWeight}.ttf`, // Example mapping
+        font_type: `${item.fontFamily}-Medium.ttf`,
         max_lines: item.maxLines?.toString() || "1",
-        font_color: item.color,
+        font_color: item.color === '#ffffff' ? 'white' : item.color,
       })),
-      file_path: "event/...",
+      file_path: "event/{event_id}/ticket_template/{file_name}",
     };
     setJsonOutput(JSON.stringify(finalJson, null, 2));
   }, [watchedFormValues]);
@@ -486,5 +486,3 @@ export function PassEditor() {
     </Form>
   );
 }
-
-    
