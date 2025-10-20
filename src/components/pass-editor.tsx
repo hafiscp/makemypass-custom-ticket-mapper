@@ -3,6 +3,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { Upload, Download, Eye, MousePointer, Copy, Check, Move } from 'lucide-react';
+import { Label } from "@/components/ui/label";
+
 
 const EventPassEditor = () => {
   const [image, setImage] = useState(null);
