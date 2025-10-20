@@ -150,10 +150,10 @@ export function PassEditor() {
       const reader = new FileReader();
       reader.onload = (e) => {
         const result = e.target?.result as string;
+        setUploadedImage(result);
         const img = new window.Image();
         img.onload = () => {
           setImageDimensions({ width: img.naturalWidth, height: img.naturalHeight });
-          setUploadedImage(result);
           toast({ title: "Image uploaded successfully!" });
         };
         img.onerror = () => {
