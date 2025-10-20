@@ -1,10 +1,11 @@
-
 "use client";
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Upload, Download, Eye, MousePointer, Copy, Check, Move } from 'lucide-react';
-import { Label } from "@/components/ui/label";
-
+import { Upload, Download, Eye, Copy, Check, Move, ChevronsUpDown, Hash, Type, Palette, FileJson, Settings } from 'lucide-react';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 const EventPassEditor = () => {
   const [image, setImage] = useState(null);
@@ -93,10 +94,10 @@ const EventPassEditor = () => {
   }, [orientation, jsonConfig]);
 
   useEffect(() => {
-    if (image && jsonConfig) {
+    if (imageRef.current) {
       drawCanvas();
     }
-  }, [image, jsonConfig, testData, previewMode, activeField, dragging]);
+  }, [image, jsonConfig, testData, previewMode, activeField, dragging, dragMode]);
 
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
@@ -106,7 +107,7 @@ const EventPassEditor = () => {
         const img = new Image();
         img.onload = () => {
           imageRef.current = img;
-          setImage(event.target.result);
+          setImage(event.target.result); // This will trigger re-render and useEffect
         };
         img.src = event.target.result;
       };
@@ -116,6 +117,7 @@ const EventPassEditor = () => {
 
   const getCanvasCoordinates = (e) => {
     const canvas = canvasRef.current;
+    if(!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
@@ -141,7 +143,7 @@ const EventPassEditor = () => {
       }
     }
 
-    // Check if clicking on any content field
+    // Check if clicking on any content field (iterate backwards to select top-most element)
     for (let i = fieldBounds.length - 1; i >= 0; i--) {
       const bound = fieldBounds[i];
       if (x >= bound.x && x <= bound.x + bound.width && 
@@ -184,21 +186,15 @@ const EventPassEditor = () => {
 
   const getTextColor = (colorName) => {
     const colorMap = {
-      'white': '#FFFFFF',
-      'black': '#000000',
-      'red': '#FF0000',
-      'blue': '#0000FF',
-      'green': '#00FF00',
-      'yellow': '#FFFF00',
-      'gray': '#808080',
-      'grey': '#808080'
+      'white': '#FFFFFF', 'black': '#000000', 'red': '#FF0000', 'blue': '#0000FF',
+      'green': '#00FF00', 'yellow': '#FFFF00', 'gray': '#808080', 'grey': '#808080'
     };
     return colorMap[colorName?.toLowerCase()] || colorName || '#000000';
   };
 
   const drawCanvas = () => {
     const canvas = canvasRef.current;
-    if (!canvas || !imageRef.current || !jsonConfig) return;
+    if (!canvas || !imageRef.current) return;
 
     const ctx = canvas.getContext('2d');
     const img = imageRef.current;
@@ -207,6 +203,8 @@ const EventPassEditor = () => {
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0);
+
+    if (!jsonConfig) return;
 
     const bounds = [];
 
@@ -218,38 +216,30 @@ const EventPassEditor = () => {
           const fontSize = parseInt(field.font_size);
           const fontColor = getTextColor(field.font_color);
           
-          ctx.font = `${fontSize}px Arial`;
+          ctx.font = `bold ${fontSize}px Arial`;
           ctx.fillStyle = fontColor;
           
           const key = field.text.replace(/[{}]/g, '');
           const text = previewMode ? (testData[key] || field.text) : field.text;
           const metrics = ctx.measureText(text);
           
-          // Store bounds for hit detection
-          bounds.push({
-            x: x - 5,
-            y: y,
-            width: metrics.width + 10,
-            height: fontSize + 10
-          });
-
+          bounds.push({ x: x - 5, y: y, width: metrics.width + 10, height: fontSize + 10 });
           ctx.fillText(text, x, y);
 
-          if (!previewMode || dragMode) {
+          if (dragMode) {
             const isActive = activeField === index;
             const isDraggingThis = dragging?.type === 'content' && dragging?.index === index;
             
-            ctx.strokeStyle = isDraggingThis ? '#f59e0b' : (isActive ? '#3b82f6' : '#ef4444');
-            ctx.lineWidth = isDraggingThis ? 3 : 2;
-            ctx.setLineDash([5, 5]);
-            ctx.strokeRect(x - 5, y - fontSize, metrics.width + 10, fontSize + 10);
+            ctx.strokeStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(239, 68, 68, 0.7)');
+            ctx.lineWidth = isDraggingThis ? 4 : 2;
+            ctx.setLineDash([6, 6]);
+            ctx.strokeRect(x - 5, y - fontSize - 5, metrics.width + 10, fontSize + 15);
             ctx.setLineDash([]);
-
-            // Draw drag handle
-            if (dragMode) {
-              ctx.fillStyle = isDraggingThis ? '#f59e0b' : (isActive ? '#3b82f6' : '#ef4444');
-              ctx.fillRect(x - 5, y - fontSize - 5, 10, 10);
-            }
+            
+            ctx.fillStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(239, 68, 68, 0.7)');
+            ctx.beginPath();
+            ctx.arc(x, y, 5, 0, 2 * Math.PI);
+            ctx.fill();
           }
         } catch (error) {
           console.error('Error drawing field:', error);
@@ -264,30 +254,32 @@ const EventPassEditor = () => {
       try {
         const [qrX, qrY] = jsonConfig.qr.position.split(',').map(Number);
         const qrSize = parseInt(jsonConfig.qr.box_size) * 10;
-        const isActive = activeField === 'qr';
-        const isDraggingThis = dragging?.type === 'qr';
         
-        if (!previewMode || dragMode) {
-          ctx.strokeStyle = isDraggingThis ? '#f59e0b' : (isActive ? '#3b82f6' : '#22c55e');
-          ctx.lineWidth = isDraggingThis ? 3 : 2;
-          ctx.setLineDash([5, 5]);
-          ctx.strokeRect(qrX, qrY, qrSize, qrSize);
-          ctx.setLineDash([]);
-          
-          ctx.fillStyle = isDraggingThis ? '#f59e0b' : (isActive ? '#3b82f6' : '#22c55e');
-          ctx.font = '14px Arial';
-          ctx.fillText('QR Code', qrX + 5, qrY - 5);
-
-          // Draw drag handle
-          if (dragMode) {
-            ctx.fillRect(qrX, qrY, 10, 10);
-          }
-        } else {
+        if (previewMode) {
           ctx.fillStyle = '#000000';
           ctx.fillRect(qrX, qrY, qrSize, qrSize);
           ctx.fillStyle = '#ffffff';
-          ctx.font = '12px Arial';
-          ctx.fillText('QR', qrX + qrSize/2 - 10, qrY + qrSize/2 + 5);
+          ctx.fillRect(qrX + qrSize * 0.2, qrY + qrSize * 0.2, qrSize * 0.6, qrSize * 0.6);
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(qrX + qrSize * 0.35, qrY + qrSize * 0.35, qrSize * 0.3, qrSize * 0.3);
+        } else if (dragMode) {
+          const isActive = activeField === 'qr';
+          const isDraggingThis = dragging?.type === 'qr';
+
+          ctx.strokeStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(34, 197, 94, 0.7)');
+          ctx.lineWidth = isDraggingThis ? 4 : 2;
+          ctx.setLineDash([6, 6]);
+          ctx.strokeRect(qrX, qrY, qrSize, qrSize);
+          ctx.setLineDash([]);
+          
+          ctx.fillStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(34, 197, 94, 0.9)');
+          ctx.font = 'bold 16px Arial';
+          ctx.textAlign = 'center';
+          ctx.fillText('QR', qrX + qrSize/2, qrY + qrSize/2 + 6);
+
+          ctx.beginPath();
+          ctx.arc(qrX, qrY, 5, 0, 2 * Math.PI);
+          ctx.fill();
         }
       } catch (error) {
         console.error('Error drawing QR code:', error);
@@ -297,37 +289,18 @@ const EventPassEditor = () => {
 
   const updateFieldProperty = (index, property, value) => {
     const updatedConfig = JSON.parse(JSON.stringify(jsonConfig));
-    
-    if (property === 'position') {
-      updatedConfig.content[index].position = value;
-    } else if (property === 'font_size') {
-      updatedConfig.content[index].font_size = value;
-    } else if (property === 'font_color') {
-      updatedConfig.content[index].font_color = value;
-    } else if (property === 'max_len') {
-      updatedConfig.content[index].max_len = value;
-    } else if (property === 'font_type') {
-      updatedConfig.content[index].font_type = value;
-    }
-    
+    updatedConfig.content[index][property] = value;
     setJsonConfig(updatedConfig);
   };
 
   const updateQRProperty = (property, value) => {
     const updatedConfig = JSON.parse(JSON.stringify(jsonConfig));
-    
-    if (property === 'position') {
-      updatedConfig.qr.position = value;
-    } else if (property === 'box_size') {
-      updatedConfig.qr.box_size = value;
-    } else if (property === 'border') {
-      updatedConfig.qr.border = value;
-    }
-    
+    updatedConfig.qr[property] = value;
     setJsonConfig(updatedConfig);
   };
 
   const exportJSON = () => {
+    if(!jsonConfig) return;
     const jsonString = JSON.stringify(jsonConfig, null, 2);
     const blob = new Blob([jsonString], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -339,331 +312,248 @@ const EventPassEditor = () => {
   };
 
   const copyJSON = () => {
+    if(!jsonConfig) return;
     const jsonString = JSON.stringify(jsonConfig, null, 2);
     navigator.clipboard.writeText(jsonString);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const resetEditor = () => {
+    setImage(null);
+    setOrientation('');
+    setJsonConfig(null);
+    setTestData({});
+    setDragMode(false);
+    setActiveField(null);
+    setPreviewMode(false);
+    if(canvasRef.current){
+        const ctx = canvasRef.current.getContext('2d');
+        ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+    }
+    imageRef.current = null;
+  }
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
-      <div className="max-w-7xl mx-auto">
-        <div className="bg-white rounded-2xl shadow-xl p-8 mb-6">
-          <h1 className="text-4xl font-bold text-gray-800 mb-2">MakeMyPass Event Pass Editor</h1>
-          <p className="text-gray-600">Design and configure your event passes with ease</p>
+    <div className="bg-background text-foreground min-h-screen">
+      <header className="sticky top-0 z-20 bg-background/80 backdrop-blur-sm border-b">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex justify-between items-center h-16">
+                <div className="flex items-center gap-3">
+                    <FileJson className="text-primary h-7 w-7" />
+                    <h1 className="text-xl font-bold tracking-tighter">PassForge</h1>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button variant={dragMode ? "default" : "outline"} size="sm" onClick={() => { setDragMode(!dragMode); setPreviewMode(false); if (dragMode) setActiveField(null); }}>
+                        <Move /> {dragMode ? 'Drag Mode: ON' : 'Drag Mode'}
+                    </Button>
+                    <Button variant={previewMode ? "secondary" : "outline"} size="sm" onClick={() => { setPreviewMode(!previewMode); setDragMode(false); }}>
+                        <Eye /> {previewMode ? 'Previewing' : 'Edit Mode'}
+                    </Button>
+                </div>
+            </div>
         </div>
+      </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <main className="container mx-auto p-4 sm:px-6 lg:px-8 mt-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Left Panel - Configuration */}
-          <div className="lg:col-span-1 space-y-6">
-            {/* Upload Section */}
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                <Upload className="w-5 h-5" />
-                Upload Ticket Design
-              </h2>
-              <label className="block">
-                <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-blue-500 transition cursor-pointer">
-                  <Upload className="w-12 h-12 mx-auto mb-2 text-gray-400" />
-                  <span className="text-sm text-gray-600">Click to upload image</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageUpload}
-                    className="hidden"
-                  />
-                </div>
-              </label>
-              {image && (
-                <button
-                  onClick={() => {
-                    setImage(null);
-                    setOrientation('');
-                    setJsonConfig(null);
-                    setTestData({});
-                    setDragMode(false);
-                  }}
-                  className="mt-3 w-full px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition text-sm font-medium"
-                >
-                  Clear & Reset
-                </button>
-              )}
-            </div>
-
-            {/* Orientation Selection */}
-            {image && !orientation && (
-              <div className="bg-white rounded-xl shadow-lg p-6">
-                <h2 className="text-xl font-semibold mb-4">Select Orientation</h2>
-                <div className="grid grid-cols-2 gap-4">
-                  <button
-                    onClick={() => setOrientation('horizontal')}
-                    className="p-4 border-2 border-gray-300 rounded-lg hover:border-blue-500 hover:bg-blue-50 transition"
-                  >
-                    <div className="w-full h-12 bg-gray-200 rounded mb-2"></div>
-                    <span className="text-sm font-medium">Horizontal</span>
-                  </button>
-                  <button
-                    onClick={() => setOrientation('vertical')}
-                    className="p-4 border-2 border-gray-300 rounded-lg hover:border-blue-500 hover:bg-blue-50 transition"
-                  >
-                    <div className="w-full h-24 bg-gray-200 rounded mb-2"></div>
-                    <span className="text-sm font-medium">Vertical</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Test Data Input */}
-            {jsonConfig && jsonConfig.content && (
-              <div className="bg-white rounded-xl shadow-lg p-6">
-                <h2 className="text-xl font-semibold mb-4">Test Data</h2>
-                <div className="space-y-4">
-                  {jsonConfig.content.map((field, index) => {
-                    const key = field.text.replace(/[{}]/g, '');
-                    const label = key.charAt(0).toUpperCase() + key.slice(1).replace('_', ' ');
-                    return (
-                      <div key={index}>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          {label}
-                        </label>
-                        <input
-                          type="text"
-                          value={testData[key] || ''}
-                          onChange={(e) => setTestData({...testData, [key]: e.target.value})}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                          placeholder={`Enter ${label}`}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Field Configuration */}
-            {jsonConfig && jsonConfig.content && (
-              <div className="bg-white rounded-xl shadow-lg p-6 max-h-[600px] overflow-y-auto">
-                <h2 className="text-xl font-semibold mb-4">Field Configuration</h2>
-                
-                {/* QR Code Configuration */}
-                {jsonConfig.qr && (
-                  <div className={`p-4 rounded-lg border-2 mb-4 ${activeField === 'qr' ? 'border-green-500 bg-green-50' : 'border-gray-200'}`}>
-                    <h3 className="font-semibold mb-3 text-gray-800 flex items-center gap-2">
-                      <span className="bg-green-100 text-green-800 px-2 py-1 rounded text-xs">QR Code</span>
-                    </h3>
-                    
-                    <div className="space-y-3">
-                      <div>
-                        <label className="text-xs text-gray-600">Position (x,y)</label>
-                        <input
-                          type="text"
-                          value={jsonConfig.qr.position}
-                          onChange={(e) => updateQRProperty('position', e.target.value)}
-                          className="w-full px-2 py-1 text-sm border rounded"
-                          placeholder="x,y"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="text-xs text-gray-600">Box Size</label>
-                          <input
-                            type="text"
-                            value={jsonConfig.qr.box_size}
-                            onChange={(e) => updateQRProperty('box_size', e.target.value)}
-                            className="w-full px-2 py-1 text-sm border rounded"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs text-gray-600">Border</label>
-                          <input
-                            type="text"
-                            value={jsonConfig.qr.border}
-                            onChange={(e) => updateQRProperty('border', e.target.value)}
-                            className="w-full px-2 py-1 text-sm border rounded"
-                          />
-                        </div>
-                      </div>
+          <aside className="lg:col-span-4 xl:col-span-3 space-y-6">
+            <Accordion type="multiple" defaultValue={['item-1', 'item-2', 'item-3', 'item-4']} className="w-full">
+              {/* Upload Section */}
+              <AccordionItem value="item-1">
+                <AccordionTrigger className="text-base font-semibold">
+                    <div className="flex items-center gap-3">
+                        <Upload className="h-5 w-5" /> Upload Design
                     </div>
-                  </div>
-                )}
+                </AccordionTrigger>
+                <AccordionContent className="pt-4">
+                  <label htmlFor="image-upload" className="block border-2 border-dashed border-border rounded-lg p-8 text-center hover:border-primary transition cursor-pointer bg-card">
+                    <Upload className="w-10 h-10 mx-auto mb-3 text-muted-foreground" />
+                    <p className="text-sm font-medium text-foreground">Click to upload image</p>
+                    <p className="text-xs text-muted-foreground mt-1">PNG, JPG, WEBP recommended</p>
+                  </label>
+                  <input id="image-upload" type="file" accept="image/*" onChange={handleImageUpload} className="hidden"/>
+                  {image && (
+                    <Button onClick={resetEditor} variant="outline" className="mt-4 w-full">Clear & Reset</Button>
+                  )}
+                </AccordionContent>
+              </AccordionItem>
 
-                {/* Content Fields */}
-                <div className="space-y-4">
-                  {jsonConfig.content.map((field, index) => {
-                    const key = field.text.replace(/[{}]/g, '');
-                    const label = key.charAt(0).toUpperCase() + key.slice(1).replace('_', ' ');
-                    const position = field.position || '0,0';
-                    const [x, y] = position.split(',').map(Number);
-                    
-                    return (
-                      <div key={index} className={`p-4 rounded-lg border-2 ${activeField === index ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}>
-                        <h3 className="font-semibold mb-3 text-gray-800">{label}</h3>
-                        
-                        <div className="space-y-3">
-                          <div className="grid grid-cols-2 gap-2">
-                            <div>
-                              <label className="text-xs text-gray-600">X Position</label>
-                              <input
-                                type="number"
-                                value={x}
-                                onChange={(e) => updateFieldProperty(index, 'position', `${e.target.value},${y}`)}
-                                className="w-full px-2 py-1 text-sm border rounded"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-xs text-gray-600">Y Position</label>
-                              <input
-                                type="number"
-                                value={y}
-                                onChange={(e) => updateFieldProperty(index, 'position', `${x},${e.target.value}`)}
-                                className="w-full px-2 py-1 text-sm border rounded"
-                              />
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2">
-                            <div>
-                              <label className="text-xs text-gray-600">Font Size</label>
-                              <input
-                                type="text"
-                                value={field.font_size}
-                                onChange={(e) => updateFieldProperty(index, 'font_size', e.target.value)}
-                                className="w-full px-2 py-1 text-sm border rounded"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-xs text-gray-600">Max Length</label>
-                              <input
-                                type="text"
-                                value={field.max_len}
-                                onChange={(e) => updateFieldProperty(index, 'max_len', e.target.value)}
-                                className="w-full px-2 py-1 text-sm border rounded"
-                              />
-                            </div>
-                          </div>
-
-                          <div>
-                            <label className="text-xs text-gray-600">Font Color</label>
-                            <input
-                              type="text"
-                              value={field.font_color}
-                              onChange={(e) => updateFieldProperty(index, 'font_color', e.target.value)}
-                              className="w-full px-2 py-1 text-sm border rounded"
-                              placeholder="e.g., white, #FFFFFF"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="text-xs text-gray-600">Font Type</label>
-                            <input
-                              type="text"
-                              value={field.font_type}
-                              onChange={(e) => updateFieldProperty(index, 'font_type', e.target.value)}
-                              className="w-full px-2 py-1 text-sm border rounded"
-                            />
-                          </div>
+              {/* Orientation Selection */}
+              {image && !orientation && (
+                <AccordionItem value="item-2">
+                    <AccordionTrigger className="text-base font-semibold">
+                        <div className="flex items-center gap-3">
+                            <ChevronsUpDown className="h-5 w-5" /> Select Orientation
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Right Panel - Canvas Preview */}
-          <div className="lg:col-span-2">
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
-                <h2 className="text-xl font-semibold">Preview</h2>
-                {jsonConfig && (
-                  <div className="flex gap-2 flex-wrap">
-                    <button
-                      onClick={() => {
-                        setDragMode(!dragMode);
-                        if (dragMode) setActiveField(null);
-                      }}
-                      className={`px-4 py-2 rounded-lg font-medium transition flex items-center gap-2 ${
-                        dragMode ? 'bg-orange-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                      }`}
-                    >
-                      <Move className="w-4 h-4" />
-                      {dragMode ? 'Drag Mode ON' : 'Drag Mode'}
-                    </button>
-                    <button
-                      onClick={() => setPreviewMode(!previewMode)}
-                      className={`px-4 py-2 rounded-lg font-medium transition flex items-center gap-2 ${
-                        previewMode ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                      }`}
-                    >
-                      <Eye className="w-4 h-4" />
-                      {previewMode ? 'Edit Mode' : 'Preview'}
-                    </button>
-                    <button
-                      onClick={copyJSON}
-                      className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition flex items-center gap-2"
-                    >
-                      {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                      {copied ? 'Copied!' : 'Copy'}
-                    </button>
-                    <button
-                      onClick={exportJSON}
-                      className="px-4 py-2 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition flex items-center gap-2"
-                    >
-                      <Download className="w-4 h-4" />
-                      Export
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className="border-2 border-gray-200 rounded-lg p-4 bg-gray-50 overflow-auto">
-                {image ? (
-                  <div className="flex justify-center">
-                    <canvas
-                      ref={canvasRef}
-                      onMouseDown={handleCanvasMouseDown}
-                      onMouseMove={handleCanvasMouseMove}
-                      onMouseUp={handleCanvasMouseUp}
-                      onMouseLeave={handleCanvasMouseUp}
-                      className={`border border-gray-300 bg-white shadow-lg ${dragMode ? 'cursor-move' : 'cursor-default'}`}
-                      style={{ maxWidth: '100%', height: 'auto' }}
-                    />
-                  </div>
-                ) : (
-                  <div className="text-center py-20 text-gray-400">
-                    <Upload className="w-16 h-16 mx-auto mb-4" />
-                    <p>Upload an image to get started</p>
-                  </div>
-                )}
-              </div>
-
-              {dragMode && (
-                <div className="mt-4 p-4 bg-orange-50 border border-orange-200 rounded-lg">
-                  <p className="text-orange-800 text-sm font-medium">
-                    <strong>Drag Mode Active:</strong> Click and drag any field or QR code to reposition it on the canvas. The position values will update automatically.
-                  </p>
-                </div>
+                    </AccordionTrigger>
+                    <AccordionContent className="pt-4">
+                        <div className="grid grid-cols-2 gap-4">
+                            <button onClick={() => setOrientation('horizontal')} className="p-4 border-2 bg-card border-border rounded-lg hover:border-primary transition group">
+                                <div className="w-full h-16 bg-muted rounded-md mb-2 group-hover:bg-primary/10"></div>
+                                <span className="text-sm font-medium text-foreground">Horizontal</span>
+                            </button>
+                            <button onClick={() => setOrientation('vertical')} className="p-4 border-2 bg-card border-border rounded-lg hover:border-primary transition group">
+                                <div className="w-2/3 mx-auto h-24 bg-muted rounded-md mb-2 group-hover:bg-primary/10"></div>
+                                <span className="text-sm font-medium text-foreground">Vertical</span>
+                            </button>
+                        </div>
+                    </AccordionContent>
+                </AccordionItem>
               )}
-            </div>
 
-            {/* JSON Output */}
-            {jsonConfig && (
-              <div className="bg-white rounded-xl shadow-lg p-6 mt-6">
-                <h2 className="text-xl font-semibold mb-4">JSON Configuration</h2>
-                <pre className="bg-gray-900 text-green-400 p-4 rounded-lg overflow-auto text-sm max-h-96">
-                  {JSON.stringify(jsonConfig, null, 2)}
-                </pre>
-              </div>
-            )}
+              {jsonConfig && (
+                <>
+                <AccordionItem value="item-3">
+                    <AccordionTrigger className="text-base font-semibold">
+                        <div className="flex items-center gap-3">
+                            <Hash className="h-5 w-5" /> Test Data
+                        </div>
+                    </AccordionTrigger>
+                    <AccordionContent className="pt-4 space-y-4">
+                      {jsonConfig.content.map((field, index) => {
+                        const key = field.text.replace(/[{}]/g, '');
+                        const label = key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ');
+                        return (
+                          <div key={index}>
+                            <Label htmlFor={`test-${key}`} className="text-muted-foreground">{label}</Label>
+                            <Input id={`test-${key}`} type="text" value={testData[key] || ''}
+                              onChange={(e) => setTestData({...testData, [key]: e.target.value})}
+                              placeholder={`Enter test ${label}`} />
+                          </div>
+                        );
+                      })}
+                    </AccordionContent>
+                </AccordionItem>
+                
+                <AccordionItem value="item-4">
+                    <AccordionTrigger className="text-base font-semibold">
+                        <div className="flex items-center gap-3">
+                            <Settings className="h-5 w-5" /> Field Configuration
+                        </div>
+                    </AccordionTrigger>
+                    <AccordionContent className="pt-2">
+                        <Accordion type="multiple" defaultValue={['qr-config']} className="w-full">
+                            {jsonConfig.qr && (
+                                <AccordionItem value="qr-config">
+                                    <AccordionTrigger className={`font-semibold rounded-md px-3 ${activeField === 'qr' ? 'bg-secondary' : ''}`}>QR Code</AccordionTrigger>
+                                    <AccordionContent className="pt-4 px-1 space-y-4">
+                                        <FieldInput label="Position (x,y)" value={jsonConfig.qr.position} onChange={(e) => updateQRProperty('position', e.target.value)} />
+                                        <div className="grid grid-cols-2 gap-4">
+                                          <FieldInput label="Box Size" type="number" value={jsonConfig.qr.box_size} onChange={(e) => updateQRProperty('box_size', e.target.value)} />
+                                          <FieldInput label="Border" type="number" value={jsonConfig.qr.border} onChange={(e) => updateQRProperty('border', e.target.value)} />
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
+                            )}
+                            {jsonConfig.content.map((field, index) => {
+                                const key = field.text.replace(/[{}]/g, '');
+                                const label = key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ');
+                                const [x, y] = (field.position || '0,0').split(',').map(Number);
+                                return (
+                                <AccordionItem key={index} value={`content-${index}`}>
+                                    <AccordionTrigger className={`font-semibold rounded-md px-3 ${activeField === index ? 'bg-secondary' : ''}`}>{label}</AccordionTrigger>
+                                    <AccordionContent className="pt-4 px-1 space-y-4">
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <FieldInput label="X Position" type="number" value={x} onChange={(e) => updateFieldProperty(index, 'position', `${e.target.value},${y}`)} />
+                                            <FieldInput label="Y Position" type="number" value={y} onChange={(e) => updateFieldProperty(index, 'position', `${x},${e.target.value}`)} />
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <FieldInput label="Font Size" type="number" value={field.font_size} onChange={(e) => updateFieldProperty(index, 'font_size', e.target.value)} />
+                                            <FieldInput label="Max Length" type="number" value={field.max_len} onChange={(e) => updateFieldProperty(index, 'max_len', e.target.value)} />
+                                        </div>
+                                        <FieldInput label="Font Color" value={field.font_color} onChange={(e) => updateFieldProperty(index, 'font_color', e.target.value)} placeholder="e.g., white or #FFFFFF"/>
+                                        <FieldInput label="Font Type" value={field.font_type} onChange={(e) => updateFieldProperty(index, 'font_type', e.target.value)} placeholder="e.g., Gilroy-Medium.ttf" />
+                                    </AccordionContent>
+                                </AccordionItem>
+                                );
+                            })}
+                        </Accordion>
+                    </AccordionContent>
+                </AccordionItem>
+                </>
+              )}
+            </Accordion>
+          </aside>
+
+          {/* Right Panel - Canvas Preview & JSON Output */}
+          <div className="lg:col-span-8 xl:col-span-9">
+            <div className="sticky top-[calc(theme(spacing.16)+theme(spacing.6))]">
+                <div className="bg-card border rounded-xl shadow-sm">
+                    <div className="p-4 border-b flex justify-between items-center">
+                      <h2 className="text-lg font-semibold flex items-center gap-3"><Eye className="h-5 w-5" /> Preview</h2>
+                      {jsonConfig && (
+                        <div className="flex gap-2 items-center">
+                          <Button onClick={copyJSON} variant="outline" size="sm" >
+                            {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy JSON'}
+                          </Button>
+                          <Button onClick={exportJSON} size="sm">
+                            <Download /> Export JSON
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-4 bg-muted/40 overflow-auto flex justify-center items-center min-h-[400px] lg:min-h-[600px] xl:min-h-[700px]">
+                        {image ? (
+                            <canvas
+                              ref={canvasRef}
+                              onMouseDown={handleCanvasMouseDown}
+                              onMouseMove={handleCanvasMouseMove}
+                              onMouseUp={handleCanvasMouseUp}
+                              onMouseLeave={handleCanvasMouseUp}
+                              className={`bg-white shadow-2xl rounded-lg ${dragMode ? 'cursor-move' : 'cursor-default'}`}
+                              style={{ maxWidth: '100%', height: 'auto', maxHeight: '70vh' }}
+                            />
+                        ) : (
+                          <div className="text-center text-muted-foreground p-8">
+                            <Upload className="w-16 h-16 mx-auto mb-4" />
+                            <h3 className="font-semibold text-lg text-foreground">Awaiting Ticket Design</h3>
+                            <p className="text-sm mt-1">Please upload an image to begin.</p>
+                          </div>
+                        )}
+                    </div>
+
+                    {dragMode && (
+                        <div className="p-3 bg-primary/10 text-primary-foreground border-t">
+                            <p className="text-sm font-medium text-center text-primary">
+                                <strong>Drag Mode Active:</strong> Click and drag elements on the canvas to reposition them.
+                            </p>
+                        </div>
+                    )}
+                </div>
+
+                {jsonConfig && (
+                    <div className="mt-6">
+                        <Accordion type="single" collapsible>
+                            <AccordionItem value="json-output">
+                                <AccordionTrigger className="text-base font-semibold bg-card border rounded-lg px-4 py-3 shadow-sm">
+                                    <div className="flex items-center gap-3">
+                                        <FileJson className="h-5 w-5" /> View Generated JSON
+                                    </div>
+                                </AccordionTrigger>
+                                <AccordionContent className="mt-2">
+                                    <pre className="bg-card text-foreground border rounded-lg p-4 overflow-auto text-sm max-h-96">
+                                        {JSON.stringify(jsonConfig, null, 2)}
+                                    </pre>
+                                </AccordionContent>
+                            </AccordionItem>
+                        </Accordion>
+                    </div>
+                )}
+            </div>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };
 
-export default EventPassEditor;
+const FieldInput = ({ label, ...props }) => (
+  <div>
+    <Label htmlFor={props.id || props.name} className="text-muted-foreground">{label}</Label>
+    <Input id={props.id || props.name} {...props} />
+  </div>
+);
 
-    
+export default EventPassEditor;
