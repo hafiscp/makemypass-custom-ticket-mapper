@@ -19,7 +19,6 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import placeholderImages from "@/lib/placeholder-images.json";
 
 const qrConfigSchema = z.object({
   x: z.coerce.number(),
@@ -76,10 +75,13 @@ const horizontalDefaultConfig: Omit<FormValues, 'orientation'> = {
   ]
 };
 
+const initialVerticalImage = 'https://picsum.photos/seed/passforge1/400/600';
+const initialHorizontalImage = 'https://picsum.photos/seed/passforge2/800/400';
+
 export function PassEditor() {
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploadedImage, setUploadedImage] = useState<string | null>(placeholderImages.placeholderImages[0].imageUrl);
+  const [uploadedImage, setUploadedImage] = useState<string | null>(initialVerticalImage);
   const [imageDimensions, setImageDimensions] = useState({ width: 400, height: 600 });
   const [jsonOutput, setJsonOutput] = useState("");
   const [pickingFor, setPickingFor] = useState<{type: 'qr' | 'content', index?: number} | null>(null);
@@ -123,18 +125,21 @@ export function PassEditor() {
   }, [watchedFormValues]);
 
   useEffect(() => {
+    const newConfig = watchedOrientation === 'vertical' ? verticalDefaultConfig : horizontalDefaultConfig;
     form.reset({
-      ...form.getValues(),
-      ...(watchedOrientation === 'vertical' ? verticalDefaultConfig : horizontalDefaultConfig),
-      orientation: watchedOrientation,
+        ...form.getValues(),
+        ...newConfig,
+        orientation: watchedOrientation,
     });
+    
     const newDims = watchedOrientation === 'vertical' ? { width: 400, height: 600 } : { width: 800, height: 400 };
-    setImageDimensions(newDims);
-    setUploadedImage(
-      watchedOrientation === 'vertical'
-        ? 'https://picsum.photos/seed/passforge1/400/600'
-        : 'https://picsum.photos/seed/passforge2/800/400'
-    );
+    const newImage = watchedOrientation === 'vertical' ? initialVerticalImage : initialHorizontalImage;
+    
+    // Only reset image if it's one of the initial placeholders
+    if (uploadedImage === initialVerticalImage || uploadedImage === initialHorizontalImage) {
+        setImageDimensions(newDims);
+        setUploadedImage(newImage);
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchedOrientation]);
 
@@ -219,7 +224,7 @@ export function PassEditor() {
                   <Upload className="mr-2" /> Upload Image
                 </Button>
                  <Button variant="ghost" size="sm" className="w-full text-destructive hover:text-destructive" onClick={() => {
-                  setUploadedImage(placeholderImages.placeholderImages[0].imageUrl);
+                  setUploadedImage(initialVerticalImage);
                   setImageDimensions({width: 400, height: 600});
                   form.setValue('orientation', 'vertical');
                  }}>
