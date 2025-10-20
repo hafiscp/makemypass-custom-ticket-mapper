@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -143,16 +144,17 @@ export function PassEditor() {
     if (file) {
       const reader = new FileReader();
       reader.onload = (e) => {
+        const result = e.target?.result as string;
         const img = new window.Image();
         img.onload = () => {
           setImageDimensions({ width: img.naturalWidth, height: img.naturalHeight });
-          setUploadedImage(e.target?.result as string);
+          setUploadedImage(result);
           toast({ title: "Image uploaded successfully!" });
         };
         img.onerror = () => {
           toast({ variant: "destructive", title: "Error", description: "Could not load image." });
         };
-        img.src = e.target?.result as string;
+        img.src = result;
       };
       reader.readAsDataURL(file);
     }
@@ -162,8 +164,11 @@ export function PassEditor() {
     if (!pickingFor) return;
 
     const rect = e.currentTarget.getBoundingClientRect();
-    const x = Math.round(e.clientX - rect.left);
-    const y = Math.round(e.clientY - rect.top);
+    const scaleX = imageDimensions.width / rect.width;
+    const scaleY = imageDimensions.height / rect.height;
+
+    const x = Math.round((e.clientX - rect.left) * scaleX);
+    const y = Math.round((e.clientY - rect.top) * scaleY);
 
     if (pickingFor.type === 'qr') {
       form.setValue(`qr.x`, x);
@@ -288,8 +293,8 @@ export function PassEditor() {
                   pickingFor ? "cursor-crosshair" : "cursor-default"
                 )}
                 style={{
-                  width: imageDimensions.width,
-                  maxWidth: '100%',
+                  width: '100%',
+                  maxWidth: `${imageDimensions.width}px`,
                   aspectRatio: `${imageDimensions.width} / ${imageDimensions.height}`,
                 }}
                 onClick={handlePreviewClick}
@@ -299,22 +304,23 @@ export function PassEditor() {
                     <NextImage
                       src={uploadedImage}
                       alt="Event Pass Preview"
-                      fill
-                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                      className="object-contain"
+                      width={imageDimensions.width}
+                      height={imageDimensions.height}
+                      className="object-contain w-full h-full"
                       data-ai-hint="event ticket"
                     />
                      <div
-                        className="absolute flex items-center justify-center bg-white p-1"
+                        className="absolute flex items-center justify-center bg-white p-px"
                         style={{
-                          top: `${watchedFormValues.qr.y}px`,
-                          left: `${watchedFormValues.qr.x}px`,
-                          width: `${watchedFormValues.qr.size}px`,
-                          height: `${watchedFormValues.qr.size}px`,
+                          top: `${(watchedFormValues.qr.y / imageDimensions.height) * 100}%`,
+                          left: `${(watchedFormValues.qr.x / imageDimensions.width) * 100}%`,
+                          width: `${(watchedFormValues.qr.size / imageDimensions.width) * 100}%`,
+                          height: 0,
+                          paddingBottom: `${(watchedFormValues.qr.size / imageDimensions.width) * 100}%`,
                           transform: 'translate(-50%, -50%)',
                         }}
                       >
-                        <QrCode className="w-full h-full text-black" />
+                        <QrCode className="absolute top-0 left-0 w-full h-full text-black" />
                       </div>
                     {contentFields.map((item, index) => {
                       const textKey = item.text.replace(/{{|}}/g, "");
@@ -324,8 +330,8 @@ export function PassEditor() {
                           key={item.id}
                           className="absolute whitespace-nowrap transition-all duration-200"
                            style={{
-                            top: `${item.y}px`,
-                            left: `${item.x}px`,
+                            top: `${(item.y / imageDimensions.height) * 100}%`,
+                            left: `${(item.x / imageDimensions.width) * 100}%`,
                             color: item.color,
                             fontSize: `${item.fontSize}px`,
                             fontWeight: item.fontWeight,
@@ -486,3 +492,5 @@ export function PassEditor() {
     </Form>
   );
 }
+
+    
