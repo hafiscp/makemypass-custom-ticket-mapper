@@ -124,8 +124,10 @@ const EventPassEditor = () => {
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
-    const x = Math.round((e.clientX - rect.left) * scaleX);
-    const y = Math.round((e.clientY - rect.top) * scaleY);
+    
+    const event = e.touches ? e.touches[0] : e;
+    const x = Math.round((event.clientX - rect.left) * scaleX);
+    const y = Math.round((event.clientY - rect.top) * scaleY);
     
     let cursor = 'default';
     if (dragMode) {
@@ -572,6 +574,9 @@ const EventPassEditor = () => {
                               onMouseMove={handleCanvasMouseMove}
                               onMouseUp={handleCanvasMouseUp}
                               onMouseLeave={handleCanvasMouseUp}
+                              onTouchStart={handleCanvasMouseDown}
+                              onTouchMove={handleCanvasMouseMove}
+                              onTouchEnd={handleCanvasMouseUp}
                               className={`bg-white shadow-2xl rounded-lg`}
                               style={{ maxWidth: '100%', height: 'auto', maxHeight: '70vh' }}
                             />
@@ -627,5 +632,3 @@ const FieldInput = ({ label, ...props }) => (
 );
 
 export default EventPassEditor;
-
-    
