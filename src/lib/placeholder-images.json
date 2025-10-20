@@ -1,3 +1,10 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "default-pass-vertical",
+      "description": "A default vertical event pass template.",
+      "imageUrl": "https://images.unsplash.com/photo-1627368019548-c6227ee4909f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxldmVudCUyMHRpY2tldHxlbnwwfHx8fDE3NjA5ODk5MjR8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "event ticket"
+    }
+  ]
 }
