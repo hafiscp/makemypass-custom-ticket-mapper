@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Upload, Download, Eye, Copy, Check, Move, ChevronsUpDown, Hash, Type, Palette, FileJson, Settings, QrCode } from 'lucide-react';
+import { Upload, Download, Eye, Copy, Check, Move, ChevronsUpDown, Hash, Settings, QrCode } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useIsMobile } from "@/hooks/use-mobile";
 
-const RESIZE_HANDLE_SIZE = 8;
+const RESIZE_HANDLE_SIZE = 12;
 
 const EventPassEditor = () => {
   const [image, setImage] = useState(null);
@@ -22,6 +23,7 @@ const EventPassEditor = () => {
   const canvasRef = useRef(null);
   const imageRef = useRef(null);
   const [fieldBounds, setFieldBounds] = useState([]);
+  const isMobile = useIsMobile();
 
   const defaultTemplates = {
     horizontal: {
@@ -100,7 +102,7 @@ const EventPassEditor = () => {
     if (imageRef.current) {
       drawCanvas();
     }
-  }, [image, jsonConfig, testData, previewMode, activeField, dragging, dragMode]);
+  }, [image, jsonConfig, testData, previewMode, activeField, dragging, dragMode, isMobile]);
 
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
@@ -110,7 +112,7 @@ const EventPassEditor = () => {
         const img = new Image();
         img.onload = () => {
           imageRef.current = img;
-          setImage(event.target.result); // This will trigger re-render and useEffect
+          setImage(event.target.result); 
         };
         img.src = event.target.result;
       };
@@ -131,21 +133,16 @@ const EventPassEditor = () => {
     
     let cursor = 'default';
     if (dragMode) {
-        cursor = 'move'; // Default to move cursor in drag mode
+        cursor = 'move';
 
-        // Check for resize handles on QR code
         if (activeField === 'qr' && jsonConfig.qr) {
             const [qrX, qrY] = jsonConfig.qr.position.split(',').map(Number);
             const qrSize = parseInt(jsonConfig.qr.box_size) * 10;
-            const handleOffset = RESIZE_HANDLE_SIZE;
+            const handleOffset = RESIZE_HANDLE_SIZE * 1.5;
 
-            // Top-left
             if (x >= qrX - handleOffset && x <= qrX + handleOffset && y >= qrY - handleOffset && y <= qrY + handleOffset) cursor = 'nwse-resize';
-            // Top-right
             else if (x >= qrX + qrSize - handleOffset && x <= qrX + qrSize + handleOffset && y >= qrY - handleOffset && y <= qrY + handleOffset) cursor = 'nesw-resize';
-            // Bottom-left
             else if (x >= qrX - handleOffset && x <= qrX + handleOffset && y >= qrY + qrSize - handleOffset && y <= qrY + qrSize + handleOffset) cursor = 'nesw-resize';
-            // Bottom-right
             else if (x >= qrX + qrSize - handleOffset && x <= qrX + qrSize + handleOffset && y >= qrY + qrSize - handleOffset && y <= qrY + qrSize + handleOffset) cursor = 'nwse-resize';
         }
     }
@@ -156,11 +153,10 @@ const EventPassEditor = () => {
     if (!dragMode) return;
     const { x, y } = getCanvasCoordinates(e);
 
-    // Check for QR code resize first
     if (jsonConfig.qr) {
         const [qrX, qrY] = jsonConfig.qr.position.split(',').map(Number);
         const qrSize = parseInt(jsonConfig.qr.box_size) * 10;
-        const handleOffset = RESIZE_HANDLE_SIZE;
+        const handleOffset = RESIZE_HANDLE_SIZE * 1.5;
 
         let resizeHandle = null;
         if (x >= qrX - handleOffset && x <= qrX + handleOffset && y >= qrY - handleOffset && y <= qrY + handleOffset) resizeHandle = 'tl';
@@ -175,7 +171,6 @@ const EventPassEditor = () => {
         }
     }
 
-    // Check if clicking on QR code for dragging
     if (jsonConfig.qr) {
       const [qrX, qrY] = jsonConfig.qr.position.split(',').map(Number);
       const qrSize = parseInt(jsonConfig.qr.box_size) * 10;
@@ -186,7 +181,6 @@ const EventPassEditor = () => {
       }
     }
 
-    // Check if clicking on any content field for dragging
     for (let i = fieldBounds.length - 1; i >= 0; i--) {
       const bound = fieldBounds[i];
       if (x >= bound.x && x <= bound.x + bound.width && y >= bound.y - bound.height && y <= bound.y) {
@@ -274,7 +268,6 @@ const EventPassEditor = () => {
     if (!jsonConfig) return;
     const bounds = [];
 
-    // Draw content fields
     if (jsonConfig.content && Array.isArray(jsonConfig.content)) {
       jsonConfig.content.forEach((field, index) => {
         try {
@@ -292,15 +285,26 @@ const EventPassEditor = () => {
           if (dragMode) {
             const isActive = activeField === index;
             const isDraggingThis = dragging?.type === 'content' && dragging?.index === index;
+            const handleSize = isMobile ? 24 : 10;
+            const strokeWidth = isMobile ? 4 : 2;
+
             ctx.strokeStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(239, 68, 68, 0.7)');
-            ctx.lineWidth = isDraggingThis ? 4 : 2;
+            ctx.lineWidth = isDraggingThis ? strokeWidth + 2 : strokeWidth;
             ctx.setLineDash([6, 6]);
             ctx.strokeRect(x - 5, y - fontSize - 5, metrics.width + 10, fontSize + 15);
             ctx.setLineDash([]);
+            
             ctx.fillStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(239, 68, 68, 0.7)');
-            ctx.beginPath();
-            ctx.arc(x, y, 5, 0, 2 * Math.PI);
-            ctx.fill();
+            
+            if (isMobile) {
+                ctx.beginPath();
+                ctx.arc(x, y, handleSize / 2, 0, 2 * Math.PI);
+                ctx.fill();
+            } else {
+                ctx.beginPath();
+                ctx.arc(x, y, 5, 0, 2 * Math.PI);
+                ctx.fill();
+            }
           }
         } catch (error) {
           console.error('Error drawing field:', error);
@@ -310,7 +314,6 @@ const EventPassEditor = () => {
 
     setFieldBounds(bounds);
 
-    // Draw QR code
     if (jsonConfig.qr && jsonConfig.qr.position) {
       try {
         const [qrX, qrY] = jsonConfig.qr.position.split(',').map(Number);
@@ -325,26 +328,34 @@ const EventPassEditor = () => {
         } else if (dragMode) {
             const isActive = activeField === 'qr';
             const isDraggingThis = dragging?.type === 'qr' || dragging?.type === 'qr-resize';
+            const strokeWidth = isMobile ? 4 : 2;
+
             ctx.strokeStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(34, 197, 94, 0.7)');
-            ctx.lineWidth = isDraggingThis ? 4 : 2;
+            ctx.lineWidth = isDraggingThis ? strokeWidth + 2 : strokeWidth;
             ctx.setLineDash([6, 6]);
             ctx.strokeRect(qrX, qrY, qrSize, qrSize);
             ctx.setLineDash([]);
+            
             ctx.fillStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(34, 197, 94, 0.9)');
             ctx.font = 'bold 16px Arial';
             ctx.textAlign = 'center';
             ctx.fillText('QR', qrX + qrSize/2, qrY + qrSize/2 + 6);
-            ctx.beginPath();
-            ctx.arc(qrX, qrY, 5, 0, 2 * Math.PI);
-            ctx.fill();
+
+            if (isMobile) {
+              ctx.beginPath();
+              ctx.arc(qrX, qrY, 12, 0, 2 * Math.PI);
+              ctx.fill();
+            } else {
+              ctx.beginPath();
+              ctx.arc(qrX, qrY, 5, 0, 2 * Math.PI);
+              ctx.fill();
+            }
             
-            // Draw resize handles if QR is active
             if(isActive) {
-                const handleSize = RESIZE_HANDLE_SIZE;
+                const handleSize = isMobile ? RESIZE_HANDLE_SIZE * 2 : RESIZE_HANDLE_SIZE;
                 ctx.fillStyle = 'hsl(var(--primary))';
                 ctx.strokeStyle = 'hsl(var(--card))';
                 ctx.lineWidth = 2;
-                // tl, tr, bl, br
                 const handles = [
                     [qrX, qrY], [qrX + qrSize, qrY], [qrX, qrY + qrSize], [qrX + qrSize, qrY + qrSize]
                 ];
@@ -410,30 +421,30 @@ const EventPassEditor = () => {
   return (
     <div className="bg-background text-foreground min-h-screen">
       <header className="sticky top-0 z-20 bg-background/80 backdrop-blur-sm border-b">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-4">
             <div className="flex justify-between items-center h-16">
                 <div className="flex items-center gap-3">
-                    <FileJson className="text-primary h-7 w-7" />
+                    <QrCode className="text-primary h-7 w-7" />
                     <h1 className="text-xl font-bold tracking-tighter">PassForge</h1>
                 </div>
-                <div className="flex items-center gap-2">
-                    <Button variant={dragMode ? "default" : "outline"} size="sm" onClick={() => { setDragMode(!dragMode); setPreviewMode(false); if (dragMode) setActiveField(null); }}>
-                        <Move /> {dragMode ? 'Drag Mode: ON' : 'Drag Mode'}
+                <div className="flex items-center gap-1 sm:gap-2">
+                    <Button variant={dragMode ? "default" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setDragMode(!dragMode); setPreviewMode(false); if (dragMode) setActiveField(null); }}>
+                        <Move />
+                        {!isMobile && (dragMode ? 'Drag: ON' : 'Drag Mode')}
                     </Button>
-                    <Button variant={previewMode ? "secondary" : "outline"} size="sm" onClick={() => { setPreviewMode(!previewMode); setDragMode(false); }}>
-                        <Eye /> {previewMode ? 'Previewing' : 'Edit Mode'}
+                    <Button variant={previewMode ? "secondary" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setPreviewMode(!previewMode); setDragMode(false); }}>
+                        <Eye />
+                        {!isMobile && (previewMode ? 'Previewing' : 'Edit Mode')}
                     </Button>
                 </div>
             </div>
         </div>
       </header>
 
-      <main className="container mx-auto p-4 sm:px-6 lg:px-8 mt-6">
+      <main className="container mx-auto p-4 mt-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          {/* Left Panel - Configuration */}
           <aside className="lg:col-span-4 xl:col-span-3 space-y-6">
             <Accordion type="multiple" defaultValue={['item-1', 'item-2', 'item-3', 'item-4']} className="w-full">
-              {/* Upload Section */}
               <AccordionItem value="item-1">
                 <AccordionTrigger className="text-base font-semibold">
                     <div className="flex items-center gap-3">
@@ -441,10 +452,10 @@ const EventPassEditor = () => {
                     </div>
                 </AccordionTrigger>
                 <AccordionContent className="pt-4">
-                  <label htmlFor="image-upload" className="block border-2 border-dashed border-border rounded-lg p-8 text-center hover:border-primary transition cursor-pointer bg-card">
-                    <Upload className="w-10 h-10 mx-auto mb-3 text-muted-foreground" />
+                  <label htmlFor="image-upload" className="block border-2 border-dashed border-border rounded-lg p-6 text-center hover:border-primary transition cursor-pointer bg-card">
+                    <Upload className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
                     <p className="text-sm font-medium text-foreground">Click to upload image</p>
-                    <p className="text-xs text-muted-foreground mt-1">PNG, JPG, WEBP recommended</p>
+                    <p className="text-xs text-muted-foreground mt-1">PNG, JPG, WEBP</p>
                   </label>
                   <input id="image-upload" type="file" accept="image/*" onChange={handleImageUpload} className="hidden"/>
                   {image && (
@@ -453,7 +464,6 @@ const EventPassEditor = () => {
                 </AccordionContent>
               </AccordionItem>
 
-              {/* Orientation Selection */}
               {image && !orientation && (
                 <AccordionItem value="item-2">
                     <AccordionTrigger className="text-base font-semibold">
@@ -549,7 +559,6 @@ const EventPassEditor = () => {
             </Accordion>
           </aside>
 
-          {/* Right Panel - Canvas Preview & JSON Output */}
           <div className="lg:col-span-8 xl:col-span-9">
             <div className="sticky top-[calc(theme(spacing.16)+theme(spacing.6))]">
                 <div className="bg-card border rounded-xl shadow-sm">
@@ -557,16 +566,18 @@ const EventPassEditor = () => {
                       <h2 className="text-lg font-semibold flex items-center gap-3"><Eye className="h-5 w-5" /> Preview</h2>
                       {jsonConfig && (
                         <div className="flex gap-2 items-center">
-                          <Button onClick={copyJSON} variant="outline" size="sm" >
-                            {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy JSON'}
+                          <Button onClick={copyJSON} variant="outline" size={isMobile ? "icon" : "sm"} >
+                            {copied ? <Check /> : <Copy />} 
+                            {!isMobile && (copied ? 'Copied' : 'Copy JSON')}
                           </Button>
-                          <Button onClick={exportJSON} size="sm">
-                            <Download /> Export JSON
+                          <Button onClick={exportJSON} size={isMobile ? "icon" : "sm"}>
+                            <Download />
+                            {!isMobile && 'Export JSON'}
                           </Button>
                         </div>
                       )}
                     </div>
-                    <div className="p-4 bg-muted/40 overflow-auto flex justify-center items-center min-h-[400px] lg:min-h-[600px] xl:min-h-[700px]">
+                    <div className="p-4 bg-muted/40 overflow-auto flex justify-center items-center min-h-[400px] lg:min-h-[500px] xl:min-h-[600px]">
                         {image ? (
                             <canvas
                               ref={canvasRef}
@@ -577,7 +588,7 @@ const EventPassEditor = () => {
                               onTouchStart={handleCanvasMouseDown}
                               onTouchMove={handleCanvasMouseMove}
                               onTouchEnd={handleCanvasMouseUp}
-                              className={`bg-white shadow-2xl rounded-lg`}
+                              className="bg-white shadow-2xl rounded-lg"
                               style={{ maxWidth: '100%', height: 'auto', maxHeight: '70vh' }}
                             />
                         ) : (
@@ -591,31 +602,12 @@ const EventPassEditor = () => {
 
                     {dragMode && (
                         <div className="p-3 bg-primary/10 text-primary-foreground border-t">
-                            <p className="text-sm font-medium text-center text-primary">
-                                <strong>Drag Mode Active:</strong> Click and drag elements to reposition. Drag corner handles on the Invite Code to resize.
+                            <p className="text-xs sm:text-sm font-medium text-center text-primary">
+                                <strong>Drag Mode Active:</strong> Click and drag elements to reposition. Drag corners on the Invite Code to resize.
                             </p>
                         </div>
                     )}
                 </div>
-
-                {jsonConfig && (
-                    <div className="mt-6">
-                        <Accordion type="single" collapsible>
-                            <AccordionItem value="json-output">
-                                <AccordionTrigger className="text-base font-semibold bg-card border rounded-lg px-4 py-3 shadow-sm">
-                                    <div className="flex items-center gap-3">
-                                        <FileJson className="h-5 w-5" /> View Generated JSON
-                                    </div>
-                                </AccordionTrigger>
-                                <AccordionContent className="mt-2">
-                                    <pre className="bg-card text-foreground border rounded-lg p-4 overflow-auto text-sm max-h-96">
-                                        {JSON.stringify(jsonConfig, null, 2)}
-                                    </pre>
-                                </AccordionContent>
-                            </AccordionItem>
-                        </Accordion>
-                    </div>
-                )}
             </div>
           </div>
         </div>
@@ -626,9 +618,11 @@ const EventPassEditor = () => {
 
 const FieldInput = ({ label, ...props }) => (
   <div>
-    <Label htmlFor={props.id || props.name} className="text-muted-foreground">{label}</Label>
+    <Label htmlFor={props.id || props.name} className="text-muted-foreground text-xs">{label}</Label>
     <Input id={props.id || props.name} {...props} />
   </div>
 );
 
 export default EventPassEditor;
+
+    
