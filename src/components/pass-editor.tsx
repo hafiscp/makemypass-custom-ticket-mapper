@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useIsMobile } from "@/hooks/use-mobile";
+import { ThemeToggle } from '@/components/theme-toggle';
 
 const RESIZE_HANDLE_SIZE = 12;
 
@@ -458,18 +459,21 @@ const EventPassEditor = () => {
                     <QrCode className="text-primary h-7 w-7" />
                     <h1 className="text-xl font-bold tracking-tighter">MMP Ticket Editor</h1>
                 </div>
-                {image && (
-                  <div className="flex items-center gap-1 sm:gap-2">
-                      <Button variant={dragMode ? "default" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setDragMode(!dragMode); setPreviewMode(false); if (dragMode) setActiveField(null); }}>
-                          <Move />
-                          {!isMobile && (dragMode ? 'Drag: ON' : 'Drag Mode')}
-                      </Button>
-                      <Button variant={previewMode ? "secondary" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setPreviewMode(!previewMode); setDragMode(false); }}>
-                          <Eye />
-                          {!isMobile && (previewMode ? 'Previewing' : 'Edit Mode')}
-                      </Button>
-                  </div>
-                )}
+                <div className="flex items-center gap-1 sm:gap-2">
+                    <ThemeToggle />
+                    {image && (
+                      <>
+                        <Button variant={dragMode ? "default" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setDragMode(!dragMode); setPreviewMode(false); if (dragMode) setActiveField(null); }}>
+                            <Move />
+                            {!isMobile && (dragMode ? 'Drag: ON' : 'Drag Mode')}
+                        </Button>
+                        <Button variant={previewMode ? "secondary" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setPreviewMode(!previewMode); setDragMode(false); }}>
+                            <Eye />
+                            {!isMobile && (previewMode ? 'Previewing' : 'Edit Mode')}
+                        </Button>
+                      </>
+                    )}
+                </div>
             </div>
         </div>
       </header>
