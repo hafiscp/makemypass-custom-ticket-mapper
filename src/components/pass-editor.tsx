@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Upload, Download, Eye, Copy, Check, Move, ChevronsUpDown, Hash, Settings, QrCode } from 'lucide-react';
+import { Upload, Download, Eye, Copy, Check, Move, ChevronsUpDown, Hash, Settings, QrCode, AlignHorizontalJustifyCenter, AlignVerticalJustifyCenter, AlignHorizontalJustifyStart, AlignHorizontalJustifyEnd, AlignVerticalJustifyStart, AlignVerticalJustifyEnd } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { ThemeToggle } from '@/components/theme-toggle';
 
 const RESIZE_HANDLE_SIZE = 12;
+const ALIGNMENT_THRESHOLD = 5;
 
 const EventPassEditor = () => {
   const [image, setImage] = useState<string | null>(null);
@@ -26,6 +27,7 @@ const EventPassEditor = () => {
   const imageRef = useRef<HTMLImageElement | null>(null);
   const [fieldBounds, setFieldBounds] = useState<any[]>([]);
   const isMobile = useIsMobile();
+  const [alignmentGuides, setAlignmentGuides] = useState<any[]>([]);
 
   const defaultTemplates = {
     horizontal: {
@@ -103,7 +105,7 @@ const EventPassEditor = () => {
     if (imageRef.current) {
       drawCanvas();
     }
-  }, [image, jsonConfig, testData, previewMode, activeField, dragging, dragMode, isMobile]);
+  }, [image, jsonConfig, testData, previewMode, activeField, dragging, dragMode, isMobile, alignmentGuides]);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -203,50 +205,88 @@ const EventPassEditor = () => {
     }
 
     const { x, y } = getCanvasCoordinates(e);
-    const updatedConfig = JSON.parse(JSON.stringify(jsonConfig));
-
-    if (dragging.type === 'qr') {
-      const newX = x - dragging.offsetX;
-      const newY = y - dragging.offsetY;
-      updatedConfig.qr.position = `${newX},${newY}`;
+    let newX, newY;
+    
+    if (dragging.type === 'content') {
+        newX = x - dragging.offsetX;
+        newY = y - dragging.offsetY;
+    } else if (dragging.type === 'qr') {
+        newX = x - dragging.offsetX;
+        newY = y - dragging.offsetY;
     } else if (dragging.type === 'qr-resize') {
-        const dx = x - dragging.startX;
-        const dy = y - dragging.startY;
-        let newSize = dragging.startSize;
-        let newX = dragging.startPos.x;
-        let newY = dragging.startPos.y;
-
-        switch(dragging.handle) {
-            case 'br':
-                newSize = Math.max(20, dragging.startSize + Math.max(dx, dy));
-                break;
-            case 'tl':
-                newSize = Math.max(20, dragging.startSize - Math.max(dx, dy));
-                newX = dragging.startPos.x + (dragging.startSize - newSize);
-                newY = dragging.startPos.y + (dragging.startSize - newSize);
-                break;
-            case 'tr':
-                newSize = Math.max(20, dragging.startSize + dx, dragging.startSize - dy);
-                newY = dragging.startPos.y + (dragging.startSize - newSize);
-                break;
-            case 'bl':
-                newSize = Math.max(20, dragging.startSize - dx, dragging.startSize + dy);
-                newX = dragging.startPos.x + (dragging.startSize - newSize);
-                break;
-        }
-
-        updatedConfig.qr.position = `${Math.round(newX)},${Math.round(newY)}`;
-        updatedConfig.qr.box_size = (newSize / 10).toFixed(1);
-    } else if (dragging.type === 'content') {
-      const newX = x - dragging.offsetX;
-      const newY = y - dragging.offsetY;
-      updatedConfig.content[dragging.index].position = `${newX},${newY}`;
+        // Handled below, as it modifies size as well
+    } else {
+        return;
     }
-    setJsonConfig(updatedConfig);
-  };
 
+    // --- Alignment Logic ---
+    let snappedX = newX;
+    let snappedY = newY;
+    const guides: any[] = [];
+    const currentBound = getCurrentDraggingBound();
+
+    if (currentBound) {
+        const otherBounds = getAllBounds().filter(b => b.id !== currentBound.id);
+
+        for (const other of otherBounds) {
+            // X-axis alignment
+            if (Math.abs(other.left - currentBound.left) < ALIGNMENT_THRESHOLD) { snappedX = other.left; guides.push({type: 'v', x: other.left}); }
+            if (Math.abs(other.right - currentBound.right) < ALIGNMENT_THRESHOLD) { snappedX = other.right - currentBound.width; guides.push({type: 'v', x: other.right}); }
+            if (Math.abs(other.cx - currentBound.cx) < ALIGNMENT_THRESHOLD) { snappedX = other.cx - currentBound.width / 2; guides.push({type: 'v', x: other.cx}); }
+            
+            // Y-axis alignment
+            if (Math.abs(other.top - currentBound.top) < ALIGNMENT_THRESHOLD) { snappedY = other.top; guides.push({type: 'h', y: other.top}); }
+            if (Math.abs(other.bottom - currentBound.bottom) < ALIGNMENT_THRESHOLD) { snappedY = other.bottom; guides.push({type: 'h', y: other.bottom}); }
+            if (Math.abs(other.cy - currentBound.cy) < ALIGNMENT_THRESHOLD) { snappedY = other.cy; guides.push({type: 'h', y: other.cy}); }
+        }
+    }
+    setAlignmentGuides(guides);
+
+    // Apply snapped position
+    if (dragging.type === 'content' || dragging.type === 'qr') {
+        newX = snappedX;
+        newY = snappedY;
+    }
+
+    setJsonConfig((currentConfig: any) => {
+        const updatedConfig = JSON.parse(JSON.stringify(currentConfig));
+        if (dragging.type === 'content') {
+            updatedConfig.content[dragging.index].position = `${Math.round(newX)},${Math.round(newY)}`;
+        } else if (dragging.type === 'qr') {
+            updatedConfig.qr.position = `${Math.round(newX)},${Math.round(newY)}`;
+        } else if (dragging.type === 'qr-resize') {
+            const dx = x - dragging.startX;
+            const dy = y - dragging.startY;
+            let newSize = dragging.startSize;
+            let finalNewX = dragging.startPos.x;
+            let finalNewY = dragging.startPos.y;
+
+            switch(dragging.handle) {
+                case 'br': newSize = Math.max(20, dragging.startSize + Math.max(dx, dy)); break;
+                case 'tl':
+                    newSize = Math.max(20, dragging.startSize - Math.max(dx, dy));
+                    finalNewX = dragging.startPos.x + (dragging.startSize - newSize);
+                    finalNewY = dragging.startPos.y + (dragging.startSize - newSize);
+                    break;
+                case 'tr':
+                    newSize = Math.max(20, dragging.startSize + dx, dragging.startSize - dy);
+                    finalNewY = dragging.startPos.y + (dragging.startSize - newSize);
+                    break;
+                case 'bl':
+                    newSize = Math.max(20, dragging.startSize - dx, dragging.startSize + dy);
+                    finalNewX = dragging.startPos.x + (dragging.startSize - newSize);
+                    break;
+            }
+            updatedConfig.qr.position = `${Math.round(finalNewX)},${Math.round(finalNewY)}`;
+            updatedConfig.qr.box_size = (newSize / 10).toFixed(1);
+        }
+        return updatedConfig;
+    });
+  };
+  
   const handleCanvasMouseUp = () => {
     setDragging(null);
+    setAlignmentGuides([]);
   };
 
   const getTextColor = (colorName: string) => {
@@ -256,6 +296,43 @@ const EventPassEditor = () => {
     };
     return colorMap[colorName?.toLowerCase()] || colorName || '#000000';
   };
+
+  const getAllBounds = () => {
+    const allBounds: any[] = [];
+    if (!jsonConfig) return allBounds;
+
+    if (jsonConfig.qr) {
+        const [x, y] = jsonConfig.qr.position.split(',').map(Number);
+        const size = parseFloat(jsonConfig.qr.box_size) * 10;
+        allBounds.push({
+            id: 'qr', type: 'qr', left: x, top: y, right: x + size, bottom: y + size,
+            width: size, height: size, cx: x + size / 2, cy: y + size / 2
+        });
+    }
+
+    if (jsonConfig.content) {
+        fieldBounds.forEach((bound, index) => {
+            allBounds.push({
+                id: index, type: 'content', left: bound.x, top: bound.y - bound.height, right: bound.x + bound.width, bottom: bound.y,
+                width: bound.width, height: bound.height, cx: bound.x + bound.width / 2, cy: bound.y - bound.height / 2
+            });
+        });
+    }
+    return allBounds;
+  };
+
+  const getCurrentDraggingBound = () => {
+      if (!dragging) return null;
+      const allBounds = getAllBounds();
+      if (dragging.type.startsWith('qr')) {
+          return allBounds.find(b => b.id === 'qr');
+      }
+      if (dragging.type === 'content') {
+          return allBounds.find(b => b.id === dragging.index);
+      }
+      return null;
+  };
+
 
   const drawCanvas = () => {
     const canvas = canvasRef.current;
@@ -281,7 +358,7 @@ const EventPassEditor = () => {
           const key = field.text.replace(/[{}]/g, '');
           const text = previewMode ? (testData[key] || field.text) : field.text;
           const metrics = ctx.measureText(text);
-          bounds.push({ x: x - 5, y: y, width: metrics.width + 10, height: fontSize + 10 });
+          bounds.push({ x: x, y: y, width: metrics.width, height: fontSize });
           ctx.fillText(text, x, y);
 
           if (dragMode) {
@@ -371,18 +448,39 @@ const EventPassEditor = () => {
         console.error('Error drawing QR code:', error);
       }
     }
+    
+    // Draw alignment guides
+    ctx.strokeStyle = 'hsl(var(--primary))';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    alignmentGuides.forEach(guide => {
+        ctx.beginPath();
+        if (guide.type === 'v') {
+            ctx.moveTo(guide.x, 0);
+            ctx.lineTo(guide.x, canvas.height);
+        } else {
+            ctx.moveTo(0, guide.y);
+            ctx.lineTo(canvas.width, guide.y);
+        }
+        ctx.stroke();
+    });
+    ctx.setLineDash([]);
   };
 
   const updateFieldProperty = (index: number, property: string, value: string) => {
-    const updatedConfig = JSON.parse(JSON.stringify(jsonConfig));
-    updatedConfig.content[index][property] = value;
-    setJsonConfig(updatedConfig);
+    setJsonConfig((currentConfig: any) => {
+        const newConfig = JSON.parse(JSON.stringify(currentConfig));
+        newConfig.content[index][property] = value;
+        return newConfig;
+    });
   };
 
   const updateQRProperty = (property: string, value: string) => {
-    const updatedConfig = JSON.parse(JSON.stringify(jsonConfig));
-    updatedConfig.qr[property] = value;
-    setJsonConfig(updatedConfig);
+    setJsonConfig((currentConfig: any) => {
+        const newConfig = JSON.parse(JSON.stringify(currentConfig));
+        newConfig.qr[property] = value;
+        return newConfig;
+    });
   };
 
   const exportJSON = () => {
@@ -420,35 +518,14 @@ const EventPassEditor = () => {
     imageRef.current = null;
   }
 
-  const FieldInput = ({ label, ...props }: {label:string} & React.InputHTMLAttributes<HTMLInputElement>) => (
+  const FieldInput = React.memo(({ label, ...props }: {label:string} & React.InputHTMLAttributes<HTMLInputElement>) => (
     <div>
       <Label htmlFor={props.id || props.name} className="text-muted-foreground text-xs">{label}</Label>
       <Input id={props.id || props.name} {...props} />
     </div>
-  );
+  ));
+  FieldInput.displayName = 'FieldInput';
 
-  const renderUploadSection = () => (
-    <Accordion type="single" collapsible defaultValue="item-1" className="w-full">
-      <AccordionItem value="item-1">
-        <AccordionTrigger className="text-base font-semibold">
-            <div className="flex items-center gap-3">
-                <Upload className="h-5 w-5" /> Upload Design
-            </div>
-        </AccordionTrigger>
-        <AccordionContent className="pt-4">
-          <label htmlFor="image-upload" className="block border-2 border-dashed border-border rounded-lg p-6 text-center hover:border-primary transition cursor-pointer bg-card">
-            <Upload className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
-            <p className="text-sm font-medium text-foreground">Click to upload image</p>
-            <p className="text-xs text-muted-foreground mt-1">PNG, JPG, WEBP</p>
-          </label>
-          <input id="image-upload" type="file" accept="image/*" onChange={handleImageUpload} className="hidden"/>
-          {image && (
-            <Button onClick={resetEditor} variant="outline" className="mt-4 w-full">Clear & Reset</Button>
-          )}
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
-  );
 
   return (
     <div className="bg-background text-foreground min-h-screen">
