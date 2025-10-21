@@ -11,18 +11,18 @@ import { useIsMobile } from "@/hooks/use-mobile";
 const RESIZE_HANDLE_SIZE = 12;
 
 const EventPassEditor = () => {
-  const [image, setImage] = useState(null);
+  const [image, setImage] = useState<string | null>(null);
   const [orientation, setOrientation] = useState('');
-  const [jsonConfig, setJsonConfig] = useState(null);
-  const [testData, setTestData] = useState({});
-  const [activeField, setActiveField] = useState(null);
+  const [jsonConfig, setJsonConfig] = useState<any>(null);
+  const [testData, setTestData] = useState<any>({});
+  const [activeField, setActiveField] = useState<number | string | null>(null);
   const [previewMode, setPreviewMode] = useState(false);
   const [dragMode, setDragMode] = useState(false);
-  const [dragging, setDragging] = useState(null);
+  const [dragging, setDragging] = useState<any>(null);
   const [copied, setCopied] = useState(false);
-  const canvasRef = useRef(null);
-  const imageRef = useRef(null);
-  const [fieldBounds, setFieldBounds] = useState([]);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
+  const [fieldBounds, setFieldBounds] = useState<any[]>([]);
   const isMobile = useIsMobile();
 
   const defaultTemplates = {
@@ -86,14 +86,13 @@ const EventPassEditor = () => {
 
   useEffect(() => {
     if (orientation && !jsonConfig) {
-      const template = JSON.parse(JSON.stringify(defaultTemplates[orientation]));
+      const template = JSON.parse(JSON.stringify(defaultTemplates[orientation as keyof typeof defaultTemplates]));
       setJsonConfig(template);
-      const initialTestData = {};
-      template.content.forEach(field => {
+      const initialTestData: { [key: string]: string } = {};
+      template.content.forEach((field: { text: string; }) => {
         const key = field.text.replace(/[{}]/g, '');
         initialTestData[key] = key === 'name' ? 'John Doe' : 'TKT123456';
       });
-      initialTestData['invite_code'] = 'INVITE12345';
       setTestData(initialTestData);
     }
   }, [orientation, jsonConfig, defaultTemplates]);
@@ -104,30 +103,30 @@ const EventPassEditor = () => {
     }
   }, [image, jsonConfig, testData, previewMode, activeField, dragging, dragMode, isMobile]);
 
-  const handleImageUpload = (e) => {
-    const file = e.target.files[0];
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
       reader.onload = (event) => {
         const img = new Image();
         img.onload = () => {
           imageRef.current = img;
-          setImage(event.target.result); 
+          setImage(event.target?.result as string); 
         };
-        img.src = event.target.result;
+        img.src = event.target.result as string;
       };
       reader.readAsDataURL(file);
     }
   };
 
-  const getCanvasCoordinates = (e) => {
+  const getCanvasCoordinates = (e: React.MouseEvent | React.TouchEvent) => {
     const canvas = canvasRef.current;
     if(!canvas) return { x: 0, y: 0, cursor: 'default' };
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
     
-    const event = e.touches ? e.touches[0] : e;
+    const event = 'touches' in e ? e.touches[0] : e;
     const x = Math.round((event.clientX - rect.left) * scaleX);
     const y = Math.round((event.clientY - rect.top) * scaleY);
     
@@ -149,7 +148,7 @@ const EventPassEditor = () => {
     return { x, y, cursor };
   };
 
-  const handleCanvasMouseDown = (e) => {
+  const handleCanvasMouseDown = (e: React.MouseEvent | React.TouchEvent) => {
     if (!dragMode) return;
     const { x, y } = getCanvasCoordinates(e);
 
@@ -192,7 +191,7 @@ const EventPassEditor = () => {
     }
   };
 
-  const handleCanvasMouseMove = (e) => {
+  const handleCanvasMouseMove = (e: React.MouseEvent | React.TouchEvent) => {
     if (!dragging) {
         const { cursor } = getCanvasCoordinates(e);
         if (canvasRef.current) {
@@ -248,8 +247,8 @@ const EventPassEditor = () => {
     setDragging(null);
   };
 
-  const getTextColor = (colorName) => {
-    const colorMap = {
+  const getTextColor = (colorName: string) => {
+    const colorMap: { [key: string]: string } = {
       'white': '#FFFFFF', 'black': '#000000', 'red': '#FF0000', 'blue': '#0000FF',
       'green': '#00FF00', 'yellow': '#FFFF00', 'gray': '#808080', 'grey': '#808080'
     };
@@ -260,16 +259,17 @@ const EventPassEditor = () => {
     const canvas = canvasRef.current;
     if (!canvas || !imageRef.current) return;
     const ctx = canvas.getContext('2d');
+    if (!ctx) return;
     const img = imageRef.current;
     canvas.width = img.width;
     canvas.height = img.height;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0);
     if (!jsonConfig) return;
-    const bounds = [];
+    const bounds: any[] = [];
 
     if (jsonConfig.content && Array.isArray(jsonConfig.content)) {
-      jsonConfig.content.forEach((field, index) => {
+      jsonConfig.content.forEach((field: any, index: number) => {
         try {
           const [x, y] = field.position.split(',').map(Number);
           const fontSize = parseInt(field.font_size);
@@ -371,13 +371,13 @@ const EventPassEditor = () => {
     }
   };
 
-  const updateFieldProperty = (index, property, value) => {
+  const updateFieldProperty = (index: number, property: string, value: string) => {
     const updatedConfig = JSON.parse(JSON.stringify(jsonConfig));
     updatedConfig.content[index][property] = value;
     setJsonConfig(updatedConfig);
   };
 
-  const updateQRProperty = (property, value) => {
+  const updateQRProperty = (property: string, value: string) => {
     const updatedConfig = JSON.parse(JSON.stringify(jsonConfig));
     updatedConfig.qr[property] = value;
     setJsonConfig(updatedConfig);
@@ -413,10 +413,17 @@ const EventPassEditor = () => {
     setPreviewMode(false);
     if(canvasRef.current){
         const ctx = canvasRef.current.getContext('2d');
-        ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+        ctx?.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
     }
     imageRef.current = null;
   }
+
+  const FieldInput = ({ label, ...props }: {label:string} & React.InputHTMLAttributes<HTMLInputElement>) => (
+    <div>
+      <Label htmlFor={props.id || props.name} className="text-muted-foreground text-xs">{label}</Label>
+      <Input id={props.id || props.name} {...props} />
+    </div>
+  );
 
   return (
     <div className="bg-background text-foreground min-h-screen">
@@ -495,7 +502,7 @@ const EventPassEditor = () => {
                         </div>
                     </AccordionTrigger>
                     <AccordionContent className="pt-4 space-y-4">
-                      {Object.keys(testData).map((key) => {
+                      {Object.keys(testData).filter(key => key !== 'ticket_code').map((key) => {
                         const label = key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ');
                         return (
                           <div key={key}>
@@ -506,6 +513,12 @@ const EventPassEditor = () => {
                           </div>
                         );
                       })}
+                       <div>
+                          <Label htmlFor="test-ticket_code" className="text-muted-foreground">Ticket Code</Label>
+                          <Input id="test-ticket_code" type="text" value={testData['ticket_code'] || ''}
+                            onChange={(e) => setTestData({...testData, ticket_code: e.target.value, invite_code: e.target.value })}
+                            placeholder="Enter test Ticket Code" />
+                        </div>
                     </AccordionContent>
                 </AccordionItem>
                 
@@ -529,7 +542,7 @@ const EventPassEditor = () => {
                                     </AccordionContent>
                                 </AccordionItem>
                             )}
-                            {jsonConfig.content.map((field, index) => {
+                            {jsonConfig.content.map((field: any, index: number) => {
                                 const key = field.text.replace(/[{}]/g, '');
                                 const label = key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ');
                                 const [x, y] = (field.position || '0,0').split(',').map(Number);
@@ -608,6 +621,19 @@ const EventPassEditor = () => {
                         </div>
                     )}
                 </div>
+
+                {jsonConfig && (
+                    <div className="mt-8 bg-card border rounded-xl shadow-sm">
+                        <div className="p-4 border-b">
+                            <h2 className="text-lg font-semibold">JSON Preview</h2>
+                        </div>
+                        <div className="p-4 bg-muted/40">
+                            <pre className="text-sm bg-background p-4 rounded-lg overflow-auto max-h-96">
+                                {JSON.stringify(jsonConfig, null, 2)}
+                            </pre>
+                        </div>
+                    </div>
+                )}
             </div>
           </div>
         </div>
@@ -616,11 +642,6 @@ const EventPassEditor = () => {
   );
 };
 
-const FieldInput = ({ label, ...props }) => (
-  <div>
-    <Label htmlFor={props.id || props.name} className="text-muted-foreground text-xs">{label}</Label>
-    <Input id={props.id || props.name} {...props} />
-  </div>
-);
-
 export default EventPassEditor;
+
+    
