@@ -251,9 +251,10 @@ const EventPassEditor = () => {
 
   const handleCanvasMouseMove = (e: React.MouseEvent | React.TouchEvent) => {
     if (!dragging) {
-        const { cursor } = getCanvasCoordinates(e);
-        if (canvasRef.current) {
-            canvasRef.current.style.cursor = cursor;
+        const canvas = canvasRef.current;
+        if (canvas) {
+            const { cursor } = getCanvasCoordinates(e);
+            canvas.style.cursor = cursor;
         }
         return;
     }
@@ -297,27 +298,30 @@ const EventPassEditor = () => {
             const dx = x - dragging.startX;
             const dy = y - dragging.startY;
             let newSize = dragging.startSize;
-            let finalNewX = dragging.startPos.x;
-            let finalNewY = dragging.startPos.y;
+            let newX = dragging.startPos.x;
+            let newY = dragging.startPos.y;
 
             switch(dragging.handle) {
-                case 'br': newSize = Math.max(20, dragging.startSize + Math.max(dx, dy)); break;
+                case 'br':
+                    newSize = Math.max(20, dragging.startSize + Math.max(dx, dy));
+                    break;
                 case 'tl':
                     newSize = Math.max(20, dragging.startSize - Math.max(dx, dy));
-                    finalNewX = dragging.startPos.x + (dragging.startSize - newSize);
-                    finalNewY = dragging.startPos.y + (dragging.startSize - newSize);
+                    newX = dragging.startPos.x + (dragging.startSize - newSize);
+                    newY = dragging.startPos.y + (dragging.startSize - newSize);
                     break;
                 case 'tr':
                     newSize = Math.max(20, dragging.startSize + dx, dragging.startSize - dy);
-                    finalNewY = dragging.startPos.y + (dragging.startSize - newSize);
+                    newY = dragging.startPos.y + (dragging.startSize - newSize);
                     break;
                 case 'bl':
                     newSize = Math.max(20, dragging.startSize - dx, dragging.startSize + dy);
-                    finalNewX = dragging.startPos.x + (dragging.startSize - newSize);
+                    newX = dragging.startPos.x + (dragging.startSize - newSize);
                     break;
             }
-            updatedConfig.qr.position = `${Math.round(finalNewX)},${Math.round(finalNewY)}`;
+            updatedConfig.qr.position = `${Math.round(newX)},${Math.round(newY)}`;
             updatedConfig.qr.box_size = (newSize / 10).toFixed(1);
+
         } else if (dragging.type === 'content-resize') {
             const dx = x - dragging.startX;
             const newWidth = Math.max(20, dragging.startWidth + dx);
@@ -410,11 +414,11 @@ const EventPassEditor = () => {
           const charWidth = fontSize * 0.6; // Approximation
           let maxWidth;
 
-          if (field.max_len) {
+          if (field.max_len && dragMode) {
             maxWidth = parseInt(field.max_len) * charWidth;
           } else {
-            const metrics = ctx.measureText(textToMeasure);
-            maxWidth = metrics.width;
+             const metrics = ctx.measureText(textToMeasure);
+             maxWidth = metrics.width;
           }
           
           newFieldBounds[index] = { x: x, y: y, width: maxWidth, height: fontSize };
