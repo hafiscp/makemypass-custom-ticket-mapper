@@ -410,19 +410,17 @@ const EventPassEditor = () => {
           const charWidth = fontSize * 0.6; // Approximation
           let maxWidth;
 
-          if(fieldBounds[index]?.width && fieldBounds[index]?.resized) {
-              maxWidth = fieldBounds[index].width;
-          } else {
-              const metrics = ctx.measureText(textToMeasure);
-              maxWidth = metrics.width;
-          }
-          
           if(dragging?.type === 'content-resize' && dragging?.index === index){
             const dx = getCanvasCoordinates(dragging.event).x - dragging.startX;
             maxWidth = Math.max(20, dragging.startWidth + dx);
+          } else if (field.max_len) {
+            maxWidth = parseInt(field.max_len) * charWidth;
+          } else {
+            const metrics = ctx.measureText(textToMeasure);
+            maxWidth = metrics.width;
           }
           
-          newFieldBounds[index] = { x: x, y: y, width: maxWidth, height: fontSize, resized: fieldBounds[index]?.resized || (dragging?.type === 'content-resize' && dragging?.index === index) };
+          newFieldBounds[index] = { x: x, y: y, width: maxWidth, height: fontSize };
           
           // Simple text wrapping logic for preview
           let line = '';
@@ -654,7 +652,7 @@ const EventPassEditor = () => {
       <main className="container mx-auto p-4 mt-6">
         <div className={`grid grid-cols-1 ${image ? "lg:grid-cols-12" : "justify-items-center"} gap-8`}>
           <aside className={`${image ? "lg:col-span-4 xl:col-span-3" : "w-full max-w-md"} space-y-6`}>
-              <Accordion type="multiple" defaultValue={['item-1', 'item-2', 'item-3', 'item-4']} className="w-full">
+              <Accordion type="multiple" defaultValue={['item-1', 'item-2']} className="w-full">
                 <AccordionItem value="item-1">
                   <AccordionTrigger className="text-base font-semibold">
                       <div className="flex items-center gap-3">
