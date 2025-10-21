@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useRef, useEffect } from 'react';
@@ -425,6 +426,29 @@ const EventPassEditor = () => {
     </div>
   );
 
+  const renderUploadSection = () => (
+    <Accordion type="single" collapsible defaultValue="item-1" className="w-full">
+      <AccordionItem value="item-1">
+        <AccordionTrigger className="text-base font-semibold">
+            <div className="flex items-center gap-3">
+                <Upload className="h-5 w-5" /> Upload Design
+            </div>
+        </AccordionTrigger>
+        <AccordionContent className="pt-4">
+          <label htmlFor="image-upload" className="block border-2 border-dashed border-border rounded-lg p-6 text-center hover:border-primary transition cursor-pointer bg-card">
+            <Upload className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
+            <p className="text-sm font-medium text-foreground">Click to upload image</p>
+            <p className="text-xs text-muted-foreground mt-1">PNG, JPG, WEBP</p>
+          </label>
+          <input id="image-upload" type="file" accept="image/*" onChange={handleImageUpload} className="hidden"/>
+          {image && (
+            <Button onClick={resetEditor} variant="outline" className="mt-4 w-full">Clear & Reset</Button>
+          )}
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+
   return (
     <div className="bg-background text-foreground min-h-screen">
       <header className="sticky top-0 z-20 bg-background/80 backdrop-blur-sm border-b">
@@ -434,208 +458,212 @@ const EventPassEditor = () => {
                     <QrCode className="text-primary h-7 w-7" />
                     <h1 className="text-xl font-bold tracking-tighter">MMP Ticket Editor</h1>
                 </div>
-                <div className="flex items-center gap-1 sm:gap-2">
-                    <Button variant={dragMode ? "default" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setDragMode(!dragMode); setPreviewMode(false); if (dragMode) setActiveField(null); }}>
-                        <Move />
-                        {!isMobile && (dragMode ? 'Drag: ON' : 'Drag Mode')}
-                    </Button>
-                    <Button variant={previewMode ? "secondary" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setPreviewMode(!previewMode); setDragMode(false); }}>
-                        <Eye />
-                        {!isMobile && (previewMode ? 'Previewing' : 'Edit Mode')}
-                    </Button>
-                </div>
+                {image && (
+                  <div className="flex items-center gap-1 sm:gap-2">
+                      <Button variant={dragMode ? "default" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setDragMode(!dragMode); setPreviewMode(false); if (dragMode) setActiveField(null); }}>
+                          <Move />
+                          {!isMobile && (dragMode ? 'Drag: ON' : 'Drag Mode')}
+                      </Button>
+                      <Button variant={previewMode ? "secondary" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setPreviewMode(!previewMode); setDragMode(false); }}>
+                          <Eye />
+                          {!isMobile && (previewMode ? 'Previewing' : 'Edit Mode')}
+                      </Button>
+                  </div>
+                )}
             </div>
         </div>
       </header>
 
       <main className="container mx-auto p-4 mt-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <aside className="lg:col-span-4 xl:col-span-3 space-y-6">
-            <Accordion type="multiple" defaultValue={['item-1', 'item-2', 'item-3', 'item-4']} className="w-full">
-              <AccordionItem value="item-1">
-                <AccordionTrigger className="text-base font-semibold">
-                    <div className="flex items-center gap-3">
-                        <Upload className="h-5 w-5" /> Upload Design
-                    </div>
-                </AccordionTrigger>
-                <AccordionContent className="pt-4">
-                  <label htmlFor="image-upload" className="block border-2 border-dashed border-border rounded-lg p-6 text-center hover:border-primary transition cursor-pointer bg-card">
-                    <Upload className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
-                    <p className="text-sm font-medium text-foreground">Click to upload image</p>
-                    <p className="text-xs text-muted-foreground mt-1">PNG, JPG, WEBP</p>
-                  </label>
-                  <input id="image-upload" type="file" accept="image/*" onChange={handleImageUpload} className="hidden"/>
-                  {image && (
-                    <Button onClick={resetEditor} variant="outline" className="mt-4 w-full">Clear & Reset</Button>
-                  )}
-                </AccordionContent>
-              </AccordionItem>
-
-              {image && !orientation && (
-                <AccordionItem value="item-2">
-                    <AccordionTrigger className="text-base font-semibold">
-                        <div className="flex items-center gap-3">
-                            <ChevronsUpDown className="h-5 w-5" /> Select Orientation
-                        </div>
-                    </AccordionTrigger>
-                    <AccordionContent className="pt-4">
-                        <div className="grid grid-cols-2 gap-4">
-                            <button onClick={() => setOrientation('horizontal')} className="p-4 border-2 bg-card border-border rounded-lg hover:border-primary transition group">
-                                <div className="w-full h-16 bg-muted rounded-md mb-2 group-hover:bg-primary/10"></div>
-                                <span className="text-sm font-medium text-foreground">Horizontal</span>
-                            </button>
-                            <button onClick={() => setOrientation('vertical')} className="p-4 border-2 bg-card border-border rounded-lg hover:border-primary transition group">
-                                <div className="w-2/3 mx-auto h-24 bg-muted rounded-md mb-2 group-hover:bg-primary/10"></div>
-                                <span className="text-sm font-medium text-foreground">Vertical</span>
-                            </button>
-                        </div>
-                    </AccordionContent>
-                </AccordionItem>
-              )}
-
-              {jsonConfig && (
-                <>
-                <AccordionItem value="item-3">
-                    <AccordionTrigger className="text-base font-semibold">
-                        <div className="flex items-center gap-3">
-                            <Hash className="h-5 w-5" /> Test Data
-                        </div>
-                    </AccordionTrigger>
-                    <AccordionContent className="pt-4 space-y-4">
-                      {Object.keys(testData).filter(key => key !== 'ticket_code').map((key) => {
-                        const label = key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ');
-                        return (
-                          <div key={key}>
-                            <Label htmlFor={`test-${key}`} className="text-muted-foreground">{label}</Label>
-                            <Input id={`test-${key}`} type="text" value={testData[key] || ''}
-                              onChange={(e) => setTestData({...testData, [key]: e.target.value})}
-                              placeholder={`Enter test ${label}`} />
-                          </div>
-                        );
-                      })}
-                       <div>
-                          <Label htmlFor="test-ticket_code" className="text-muted-foreground">Ticket Code</Label>
-                          <Input id="test-ticket_code" type="text" value={testData['ticket_code'] || ''}
-                            onChange={(e) => setTestData({...testData, ticket_code: e.target.value, invite_code: e.target.value })}
-                            placeholder="Enter test Ticket Code" />
-                        </div>
-                    </AccordionContent>
-                </AccordionItem>
-                
-                <AccordionItem value="item-4">
-                    <AccordionTrigger className="text-base font-semibold">
-                        <div className="flex items-center gap-3">
-                            <Settings className="h-5 w-5" /> Field Configuration
-                        </div>
-                    </AccordionTrigger>
-                    <AccordionContent className="pt-2">
-                        <Accordion type="multiple" defaultValue={['qr-config']} className="w-full">
-                            {jsonConfig.qr && (
-                                <AccordionItem value="qr-config">
-                                    <AccordionTrigger className={`font-semibold rounded-md px-3 ${activeField === 'qr' ? 'bg-secondary' : ''}`}><div className="flex items-center gap-2"><QrCode className="h-4 w-4"/> Invite Code</div></AccordionTrigger>
-                                    <AccordionContent className="pt-4 px-1 space-y-4">
-                                        <FieldInput label="Position (x,y)" value={jsonConfig.qr.position} onChange={(e) => updateQRProperty('position', e.target.value)} />
-                                        <div className="grid grid-cols-2 gap-4">
-                                          <FieldInput label="Box Size" type="number" step="0.1" value={jsonConfig.qr.box_size} onChange={(e) => updateQRProperty('box_size', e.target.value)} />
-                                          <FieldInput label="Border" type="number" value={jsonConfig.qr.border} onChange={(e) => updateQRProperty('border', e.target.value)} />
-                                        </div>
-                                    </AccordionContent>
-                                </AccordionItem>
-                            )}
-                            {jsonConfig.content.map((field: any, index: number) => {
-                                const key = field.text.replace(/[{}]/g, '');
-                                const label = key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ');
-                                const [x, y] = (field.position || '0,0').split(',').map(Number);
-                                return (
-                                <AccordionItem key={index} value={`content-${index}`}>
-                                    <AccordionTrigger className={`font-semibold rounded-md px-3 ${activeField === index ? 'bg-secondary' : ''}`}>{label}</AccordionTrigger>
-                                    <AccordionContent className="pt-4 px-1 space-y-4">
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <FieldInput label="X Position" type="number" value={x} onChange={(e) => updateFieldProperty(index, 'position', `${e.target.value},${y}`)} />
-                                            <FieldInput label="Y Position" type="number" value={y} onChange={(e) => updateFieldProperty(index, 'position', `${x},${e.target.value}`)} />
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <FieldInput label="Font Size" type="number" value={field.font_size} onChange={(e) => updateFieldProperty(index, 'font_size', e.target.value)} />
-                                            <FieldInput label="Max Length" type="number" value={field.max_len} onChange={(e) => updateFieldProperty(index, 'max_len', e.target.value)} />
-                                        </div>
-                                        <FieldInput label="Font Color" value={field.font_color} onChange={(e) => updateFieldProperty(index, 'font_color', e.target.value)} placeholder="e.g., white or #FFFFFF"/>
-                                        <FieldInput label="Font Type" value={field.font_type} onChange={(e) => updateFieldProperty(index, 'font_type', e.target.value)} placeholder="e.g., Gilroy-Medium.ttf" />
-                                    </AccordionContent>
-                                </AccordionItem>
-                                );
-                            })}
-                        </Accordion>
-                    </AccordionContent>
-                </AccordionItem>
-                </>
-              )}
-            </Accordion>
-          </aside>
-
-          <div className="lg:col-span-8 xl:col-span-9">
-            <div className="sticky top-[calc(theme(spacing.16)+theme(spacing.6))]">
-                <div className="bg-card border rounded-xl shadow-sm">
-                    <div className="p-4 border-b flex justify-between items-center">
-                      <h2 className="text-lg font-semibold flex items-center gap-3"><Eye className="h-5 w-5" /> Preview</h2>
-                      {jsonConfig && (
-                        <div className="flex gap-2 items-center">
-                          <Button onClick={copyJSON} variant="outline" size={isMobile ? "icon" : "sm"} >
-                            {copied ? <Check /> : <Copy />} 
-                            {!isMobile && (copied ? 'Copied' : 'Copy JSON')}
-                          </Button>
-                          <Button onClick={exportJSON} size={isMobile ? "icon" : "sm"}>
-                            <Download />
-                            {!isMobile && 'Export JSON'}
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                    <div className="p-4 bg-muted/40 overflow-auto flex justify-center items-center min-h-[400px] lg:min-h-[500px] xl:min-h-[600px]">
-                        {image ? (
-                            <canvas
-                              ref={canvasRef}
-                              onMouseDown={handleCanvasMouseDown}
-                              onMouseMove={handleCanvasMouseMove}
-                              onMouseUp={handleCanvasMouseUp}
-                              onMouseLeave={handleCanvasMouseUp}
-                              onTouchStart={handleCanvasMouseDown}
-                              onTouchMove={handleCanvasMouseMove}
-                              onTouchEnd={handleCanvasMouseUp}
-                              className="bg-white shadow-2xl rounded-lg"
-                              style={{ maxWidth: '100%', height: 'auto', maxHeight: '70vh' }}
-                            />
-                        ) : (
-                          <div className="text-center text-muted-foreground p-8">
-                            <Upload className="w-16 h-16 mx-auto mb-4" />
-                            <h3 className="font-semibold text-lg text-foreground">Awaiting Ticket Design</h3>
-                            <p className="text-sm mt-1">Please upload an image to begin.</p>
-                          </div>
-                        )}
-                    </div>
-
-                    {dragMode && (
-                        <div className="p-3 bg-primary/10 text-primary-foreground border-t">
-                            <p className="text-xs sm:text-sm font-medium text-center text-primary">
-                                <strong>Drag Mode Active:</strong> Click and drag elements to reposition. Drag corners on the Invite Code to resize.
-                            </p>
-                        </div>
+        <div className={`grid grid-cols-1 ${image ? "lg:grid-cols-12" : "justify-center"} gap-8`}>
+          <aside className={`${image ? "lg:col-span-4 xl:col-span-3" : "w-full max-w-md"} space-y-6`}>
+              <Accordion type="multiple" defaultValue={['item-1', 'item-2', 'item-3', 'item-4']} className="w-full">
+                <AccordionItem value="item-1">
+                  <AccordionTrigger className="text-base font-semibold">
+                      <div className="flex items-center gap-3">
+                          <Upload className="h-5 w-5" /> Upload Design
+                      </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pt-4">
+                    <label htmlFor="image-upload" className="block border-2 border-dashed border-border rounded-lg p-6 text-center hover:border-primary transition cursor-pointer bg-card">
+                      <Upload className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
+                      <p className="text-sm font-medium text-foreground">Click to upload image</p>
+                      <p className="text-xs text-muted-foreground mt-1">PNG, JPG, WEBP</p>
+                    </label>
+                    <input id="image-upload" type="file" accept="image/*" onChange={handleImageUpload} className="hidden"/>
+                    {image && (
+                      <Button onClick={resetEditor} variant="outline" className="mt-4 w-full">Clear & Reset</Button>
                     )}
-                </div>
+                  </AccordionContent>
+                </AccordionItem>
+
+                {image && !orientation && (
+                  <AccordionItem value="item-2">
+                      <AccordionTrigger className="text-base font-semibold">
+                          <div className="flex items-center gap-3">
+                              <ChevronsUpDown className="h-5 w-5" /> Select Orientation
+                          </div>
+                      </AccordionTrigger>
+                      <AccordionContent className="pt-4">
+                          <div className="grid grid-cols-2 gap-4">
+                              <button onClick={() => setOrientation('horizontal')} className="p-4 border-2 bg-card border-border rounded-lg hover:border-primary transition group">
+                                  <div className="w-full h-16 bg-muted rounded-md mb-2 group-hover:bg-primary/10"></div>
+                                  <span className="text-sm font-medium text-foreground">Horizontal</span>
+                              </button>
+                              <button onClick={() => setOrientation('vertical')} className="p-4 border-2 bg-card border-border rounded-lg hover:border-primary transition group">
+                                  <div className="w-2/3 mx-auto h-24 bg-muted rounded-md mb-2 group-hover:bg-primary/10"></div>
+                                  <span className="text-sm font-medium text-foreground">Vertical</span>
+                              </button>
+                          </div>
+                      </AccordionContent>
+                  </AccordionItem>
+                )}
 
                 {jsonConfig && (
-                    <div className="mt-8 bg-card border rounded-xl shadow-sm">
-                        <div className="p-4 border-b">
-                            <h2 className="text-lg font-semibold">JSON Preview</h2>
-                        </div>
-                        <div className="p-4 bg-muted/40">
-                            <pre className="text-sm bg-background p-4 rounded-lg overflow-auto max-h-96">
-                                {JSON.stringify(jsonConfig, null, 2)}
-                            </pre>
-                        </div>
-                    </div>
+                  <>
+                  <AccordionItem value="item-3">
+                      <AccordionTrigger className="text-base font-semibold">
+                          <div className="flex items-center gap-3">
+                              <Hash className="h-5 w-5" /> Test Data
+                          </div>
+                      </AccordionTrigger>
+                      <AccordionContent className="pt-4 space-y-4">
+                        {Object.keys(testData).filter(key => key !== 'ticket_code').map((key) => {
+                          const label = key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ');
+                          return (
+                            <div key={key}>
+                              <Label htmlFor={`test-${key}`} className="text-muted-foreground">{label}</Label>
+                              <Input id={`test-${key}`} type="text" value={testData[key] || ''}
+                                onChange={(e) => setTestData({...testData, [key]: e.target.value})}
+                                placeholder={`Enter test ${label}`} />
+                            </div>
+                          );
+                        })}
+                        <div>
+                            <Label htmlFor="test-ticket_code" className="text-muted-foreground">Ticket Code</Label>
+                            <Input id="test-ticket_code" type="text" value={testData['ticket_code'] || ''}
+                              onChange={(e) => setTestData({...testData, ticket_code: e.target.value, invite_code: e.target.value })}
+                              placeholder="Enter test Ticket Code" />
+                          </div>
+                      </AccordionContent>
+                  </AccordionItem>
+                  
+                  <AccordionItem value="item-4">
+                      <AccordionTrigger className="text-base font-semibold">
+                          <div className="flex items-center gap-3">
+                              <Settings className="h-5 w-5" /> Field Configuration
+                          </div>
+                      </AccordionTrigger>
+                      <AccordionContent className="pt-2">
+                          <Accordion type="multiple" defaultValue={['qr-config']} className="w-full">
+                              {jsonConfig.qr && (
+                                  <AccordionItem value="qr-config">
+                                      <AccordionTrigger className={`font-semibold rounded-md px-3 ${activeField === 'qr' ? 'bg-secondary' : ''}`}><div className="flex items-center gap-2"><QrCode className="h-4 w-4"/> Invite Code</div></AccordionTrigger>
+                                      <AccordionContent className="pt-4 px-1 space-y-4">
+                                          <FieldInput label="Position (x,y)" value={jsonConfig.qr.position} onChange={(e) => updateQRProperty('position', e.target.value)} />
+                                          <div className="grid grid-cols-2 gap-4">
+                                            <FieldInput label="Box Size" type="number" step="0.1" value={jsonConfig.qr.box_size} onChange={(e) => updateQRProperty('box_size', e.target.value)} />
+                                            <FieldInput label="Border" type="number" value={jsonConfig.qr.border} onChange={(e) => updateQRProperty('border', e.target.value)} />
+                                          </div>
+                                      </AccordionContent>
+                                  </AccordionItem>
+                              )}
+                              {jsonConfig.content.map((field: any, index: number) => {
+                                  const key = field.text.replace(/[{}]/g, '');
+                                  const label = key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ');
+                                  const [x, y] = (field.position || '0,0').split(',').map(Number);
+                                  return (
+                                  <AccordionItem key={index} value={`content-${index}`}>
+                                      <AccordionTrigger className={`font-semibold rounded-md px-3 ${activeField === index ? 'bg-secondary' : ''}`}>{label}</AccordionTrigger>
+                                      <AccordionContent className="pt-4 px-1 space-y-4">
+                                          <div className="grid grid-cols-2 gap-4">
+                                              <FieldInput label="X Position" type="number" value={x} onChange={(e) => updateFieldProperty(index, 'position', `${e.target.value},${y}`)} />
+                                              <FieldInput label="Y Position" type="number" value={y} onChange={(e) => updateFieldProperty(index, 'position', `${x},${e.target.value}`)} />
+                                          </div>
+                                          <div className="grid grid-cols-2 gap-4">
+                                              <FieldInput label="Font Size" type="number" value={field.font_size} onChange={(e) => updateFieldProperty(index, 'font_size', e.target.value)} />
+                                              <FieldInput label="Max Length" type="number" value={field.max_len} onChange={(e) => updateFieldProperty(index, 'max_len', e.target.value)} />
+                                          </div>
+                                          <FieldInput label="Font Color" value={field.font_color} onChange={(e) => updateFieldProperty(index, 'font_color', e.target.value)} placeholder="e.g., white or #FFFFFF"/>
+                                          <FieldInput label="Font Type" value={field.font_type} onChange={(e) => updateFieldProperty(index, 'font_type', e.target.value)} placeholder="e.g., Gilroy-Medium.ttf" />
+                                      </AccordionContent>
+                                  </AccordionItem>
+                                  );
+                              })}
+                          </Accordion>
+                      </AccordionContent>
+                  </AccordionItem>
+                  </>
                 )}
+              </Accordion>
+          </aside>
+
+          {image && (
+            <div className="lg:col-span-8 xl:col-span-9">
+              <div className="sticky top-[calc(theme(spacing.16)+theme(spacing.6))]">
+                  <div className="bg-card border rounded-xl shadow-sm">
+                      <div className="p-4 border-b flex justify-between items-center">
+                        <h2 className="text-lg font-semibold flex items-center gap-3"><Eye className="h-5 w-5" /> Preview</h2>
+                        {jsonConfig && (
+                          <div className="flex gap-2 items-center">
+                            <Button onClick={copyJSON} variant="outline" size={isMobile ? "icon" : "sm"} >
+                              {copied ? <Check /> : <Copy />} 
+                              {!isMobile && (copied ? 'Copied' : 'Copy JSON')}
+                            </Button>
+                            <Button onClick={exportJSON} size={isMobile ? "icon" : "sm"}>
+                              <Download />
+                              {!isMobile && 'Export JSON'}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                      <div className="p-4 bg-muted/40 overflow-auto flex justify-center items-center min-h-[400px] lg:min-h-[500px] xl:min-h-[600px]">
+                          {image ? (
+                              <canvas
+                                ref={canvasRef}
+                                onMouseDown={handleCanvasMouseDown}
+                                onMouseMove={handleCanvasMouseMove}
+                                onMouseUp={handleCanvasMouseUp}
+                                onMouseLeave={handleCanvasMouseUp}
+                                onTouchStart={handleCanvasMouseDown}
+                                onTouchMove={handleCanvasMouseMove}
+                                onTouchEnd={handleCanvasMouseUp}
+                                className="bg-white shadow-2xl rounded-lg"
+                                style={{ maxWidth: '100%', height: 'auto', maxHeight: '70vh' }}
+                              />
+                          ) : (
+                            <div className="text-center text-muted-foreground p-8">
+                              <Upload className="w-16 h-16 mx-auto mb-4" />
+                              <h3 className="font-semibold text-lg text-foreground">Awaiting Ticket Design</h3>
+                              <p className="text-sm mt-1">Please upload an image to begin.</p>
+                            </div>
+                          )}
+                      </div>
+
+                      {dragMode && (
+                          <div className="p-3 bg-primary/10 text-primary-foreground border-t">
+                              <p className="text-xs sm:text-sm font-medium text-center text-primary">
+                                  <strong>Drag Mode Active:</strong> Click and drag elements to reposition. Drag corners on the Invite Code to resize.
+                              </p>
+                          </div>
+                      )}
+                  </div>
+
+                  {jsonConfig && (
+                      <div className="mt-8 bg-card border rounded-xl shadow-sm">
+                          <div className="p-4 border-b">
+                              <h2 className="text-lg font-semibold">JSON Preview</h2>
+                          </div>
+                          <div className="p-4 bg-muted/40">
+                              <pre className="text-sm bg-background p-4 rounded-lg overflow-auto max-h-96">
+                                  {JSON.stringify(jsonConfig, null, 2)}
+                              </pre>
+                          </div>
+                      </div>
+                  )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </main>
     </div>
