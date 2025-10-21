@@ -2,16 +2,48 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Upload, Download, Eye, Copy, Check, Move, ChevronsUpDown, Hash, Settings, QrCode } from 'lucide-react';
+import { Upload, Download, Eye, Copy, Check, Move, ChevronsUpDown, Hash, Settings, QrCode, Info, Pencil } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ThemeToggle } from '@/components/theme-toggle';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const RESIZE_HANDLE_SIZE = 12;
 const ALIGNMENT_THRESHOLD = 5;
+
+const Logo = () => (
+    <div className="flex items-center gap-2">
+      <div className="relative">
+        <svg
+          width="32"
+          height="32"
+          viewBox="0 0 100 60"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className="h-7 w-auto"
+        >
+          <path
+            d="M92 0H8C3.58172 0 0 3.58172 0 8V22C3.31371 22 6 24.6863 6 28V32C6 35.3137 3.31371 38 0 38V52C0 56.4183 3.58172 60 8 60H92C96.4183 60 100 56.4183 100 52V38C96.6863 38 94 35.3137 94 32V28C94 24.6863 96.6863 22 100 22V8C100 3.58172 96.4183 0 92 0Z"
+            className="fill-primary"
+          />
+          <path
+            d="M50 8V52"
+            stroke="hsl(var(--primary-foreground))"
+            strokeOpacity="0.5"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeDasharray="5 5"
+          />
+        </svg>
+        <Pencil className="absolute -bottom-1 -right-1 h-4 w-4 text-primary-foreground bg-primary rounded-full p-0.5" />
+      </div>
+      <h1 className="text-xl font-bold tracking-tighter">MMP Ticket Editor</h1>
+    </div>
+);
+
 
 const EventPassEditor = () => {
   const [image, setImage] = useState<string | null>(null);
@@ -34,13 +66,13 @@ const EventPassEditor = () => {
       qr: {
         border: "1",
         box_size: "11",
-        position: "222,561"
+        position: "195,541"
       },
       content: [
         {
           text: "{{name}}",
           max_len: "51",
-          position: "606,645",
+          position: "609,685",
           font_size: "45",
           font_type: "Gilroy-Medium.ttf",
           max_lines: "2",
@@ -49,7 +81,7 @@ const EventPassEditor = () => {
         {
           text: "{{ticket_code}}",
           max_len: "51",
-          position: "606,793",
+          position: "606,833",
           font_size: "45",
           font_type: "Gilroy-Medium.ttf",
           max_lines: "2",
@@ -99,7 +131,7 @@ const EventPassEditor = () => {
       });
       setTestData(initialTestData);
     }
-  }, [orientation, jsonConfig, defaultTemplates]);
+  }, [orientation, jsonConfig]);
 
   useEffect(() => {
     if (imageRef.current) {
@@ -244,13 +276,13 @@ const EventPassEditor = () => {
                 for (const other of otherBounds) {
                     // Check horizontal alignment
                     if (Math.abs(other.top - currentBound.top) < ALIGNMENT_THRESHOLD) { guides.push({type: 'h', y: other.top}); newY = other.top + dragging.offsetY - (currentBound.top - newY); }
-                    if (Math.abs(other.bottom - currentBound.bottom) < ALIGNMENT_THRESHOLD) { guides.push({type: 'h', y: other.bottom}); newY = other.bottom - (currentBound.height - (y - newY));}
-                    if (Math.abs(other.cy - currentBound.cy) < ALIGNMENT_THRESHOLD) { guides.push({type: 'h', y: other.cy}); newY = other.cy - (currentBound.height/2 - (y - newY)); }
-
+                    if (Math.abs(other.bottom - currentBound.bottom) < ALIGNMENT_THRESHOLD) { guides.push({type: 'h', y: other.bottom}); newY = other.bottom - currentBound.height + dragging.offsetY - (currentBound.top - newY); }
+                    if (Math.abs(other.cy - currentBound.cy) < ALIGNMENT_THRESHOLD) { guides.push({type: 'h', y: other.cy}); newY = other.cy - currentBound.height / 2 + dragging.offsetY - (currentBound.top - newY); }
+                    
                     // Check vertical alignment
                     if (Math.abs(other.left - currentBound.left) < ALIGNMENT_THRESHOLD) { guides.push({type: 'v', x: other.left}); newX = other.left + dragging.offsetX - (currentBound.left - newX); }
-                    if (Math.abs(other.right - currentBound.right) < ALIGNMENT_THRESHOLD) { guides.push({type: 'v', x: other.right}); newX = other.right - (currentBound.width - (x-newX)); }
-                    if (Math.abs(other.cx - currentBound.cx) < ALIGNMENT_THRESHOLD) { guides.push({type: 'v', x: other.cx}); newX = other.cx - (currentBound.width/2 - (x-newX)); }
+                    if (Math.abs(other.right - currentBound.right) < ALIGNMENT_THRESHOLD) { guides.push({type: 'v', x: other.right}); newX = other.right - currentBound.width + dragging.offsetX - (currentBound.left - newX); }
+                    if (Math.abs(other.cx - currentBound.cx) < ALIGNMENT_THRESHOLD) { guides.push({type: 'v', x: other.cx}); newX = other.cx - currentBound.width / 2 + dragging.offsetX - (currentBound.left - newX); }
                 }
             }
             setAlignmentGuides(guides);
@@ -374,32 +406,54 @@ const EventPassEditor = () => {
           ctx.font = `bold ${fontSize}px Arial`;
           ctx.fillStyle = fontColor;
           
-          const key = field.text.replace(/[{}]/g, '');
-          const textToMeasure = previewMode ? (testData[key] || field.text) : field.text;
+          const textToMeasure = field.text;
           const charWidth = fontSize * 0.6; // Approximation
-          const maxWidth = parseInt(field.max_len) * charWidth;
+          let maxWidth;
+
+          if(fieldBounds[index]?.width && fieldBounds[index]?.resized) {
+              maxWidth = fieldBounds[index].width;
+          } else {
+              const metrics = ctx.measureText(textToMeasure);
+              maxWidth = metrics.width;
+          }
           
-          const metrics = ctx.measureText(textToMeasure);
-          const currentWidth = Math.min(metrics.width, maxWidth);
-          newFieldBounds[index] = { x: x, y: y, width: maxWidth, height: fontSize };
+          if(dragging?.type === 'content-resize' && dragging?.index === index){
+            const dx = getCanvasCoordinates(dragging.event).x - dragging.startX;
+            maxWidth = Math.max(20, dragging.startWidth + dx);
+          }
+          
+          newFieldBounds[index] = { x: x, y: y, width: maxWidth, height: fontSize, resized: fieldBounds[index]?.resized || (dragging?.type === 'content-resize' && dragging?.index === index) };
           
           // Simple text wrapping logic for preview
           let line = '';
           let textY = y;
-          const textToDraw = previewMode ? (testData[key] || field.text) : field.text;
+          const textToDraw = previewMode ? (testData[field.text.replace(/[{}]/g, '')] || field.text) : field.text;
 
-          for (let i = 0; i < textToDraw.length; i++) {
-              const testLine = line + textToDraw[i];
-              const testWidth = ctx.measureText(testLine).width;
-              if (testWidth > maxWidth && i > 0) {
-                  ctx.fillText(line, x, textY);
-                  line = textToDraw[i];
-                  textY += fontSize; 
-              } else {
-                  line = testLine;
+          ctx.textBaseline = 'bottom';
+          const lines = [];
+          if (previewMode) {
+              let currentLine = '';
+              const words = textToDraw.split(' ');
+              for (const word of words) {
+                  const testLine = currentLine + word + ' ';
+                  const metrics = ctx.measureText(testLine);
+                  if (metrics.width > maxWidth && currentLine.length > 0) {
+                      lines.push(currentLine.trim());
+                      currentLine = word + ' ';
+                  } else {
+                      currentLine = testLine;
+                  }
               }
+              lines.push(currentLine.trim());
+          } else {
+              lines.push(textToDraw);
           }
-          ctx.fillText(line, x, textY);
+
+          lines.forEach((line, lineIndex) => {
+              ctx.fillText(line, x, y + (lineIndex * fontSize));
+          });
+          const totalHeight = lines.length * fontSize;
+
 
           if (dragMode) {
             const isActive = activeField === index;
@@ -410,7 +464,7 @@ const EventPassEditor = () => {
             ctx.strokeStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(239, 68, 68, 0.7)');
             ctx.lineWidth = isDraggingThis ? strokeWidth + 2 : strokeWidth;
             ctx.setLineDash([6, 6]);
-            ctx.strokeRect(x - 5, y - fontSize - 5, maxWidth + 10, (textY - y) + fontSize + 15);
+            ctx.strokeRect(x - 5, y - fontSize - 5, maxWidth + 10, totalHeight + 10);
             ctx.setLineDash([]);
             
             ctx.fillStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(239, 68, 68, 0.7)');
@@ -430,8 +484,8 @@ const EventPassEditor = () => {
                 ctx.fillStyle = 'hsl(var(--primary))';
                 ctx.strokeStyle = 'hsl(var(--card))';
                 ctx.lineWidth = 2;
-                ctx.fillRect(x + maxWidth - handleSize / 2, y - handleSize/2, handleSize, handleSize);
-                ctx.strokeRect(x + maxWidth - handleSize / 2, y - handleSize/2, handleSize, handleSize);
+                ctx.fillRect(x + maxWidth - handleSize / 2, y + totalHeight / 2 - fontSize / 2 - handleSize / 2, handleSize, handleSize);
+                ctx.strokeRect(x + maxWidth - handleSize / 2, y + totalHeight / 2 - fontSize/2 - handleSize/2, handleSize, handleSize);
             }
           }
         } catch (error) {
@@ -467,7 +521,8 @@ const EventPassEditor = () => {
             ctx.fillStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(34, 197, 94, 0.9)');
             ctx.font = 'bold 16px Arial';
             ctx.textAlign = 'center';
-            ctx.fillText('QR', qrX + qrSize/2, qrY + qrSize/2 + 6);
+            ctx.textBaseline = 'middle';
+            ctx.fillText('QR', qrX + qrSize/2, qrY + qrSize/2);
 
             const dragHandleSize = isMobile ? 12 : 5;
             ctx.beginPath();
@@ -576,10 +631,7 @@ const EventPassEditor = () => {
       <header className="sticky top-0 z-20 bg-background/80 backdrop-blur-sm border-b">
         <div className="container mx-auto px-4">
             <div className="flex justify-between items-center h-16">
-                <div className="flex items-center gap-3">
-                    <QrCode className="text-primary h-7 w-7" />
-                    <h1 className="text-xl font-bold tracking-tighter">MMP Ticket Editor</h1>
-                </div>
+                <Logo />
                 <div className="flex items-center gap-1 sm:gap-2">
                     <ThemeToggle />
                     {image && (
@@ -606,16 +658,30 @@ const EventPassEditor = () => {
                 <AccordionItem value="item-1">
                   <AccordionTrigger className="text-base font-semibold">
                       <div className="flex items-center gap-3">
-                          <Upload className="h-5 w-5" /> Upload Design
+                          <Upload className="h-5 w-5" /> Upload MMP Ticket Design
                       </div>
                   </AccordionTrigger>
-                  <AccordionContent className="pt-4">
+                  <AccordionContent className="pt-4 space-y-4">
                     <label htmlFor="image-upload" className="block border-2 border-dashed border-border rounded-lg p-6 text-center hover:border-primary transition cursor-pointer bg-card">
                       <Upload className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
                       <p className="text-sm font-medium text-foreground">Click to upload image</p>
                       <p className="text-xs text-muted-foreground mt-1">PNG, JPG, WEBP</p>
                     </label>
                     <input id="image-upload" type="file" accept="image/*" onChange={handleImageUpload} className="hidden"/>
+                    
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Info className="h-4 w-4"/>
+                        <span>
+                            Need a template?{' '}
+                            <a href="https://www.figma.com/community/file/1479803579083985156/make-my-pass-ticket-editor-for-free" 
+                               target="_blank" 
+                               rel="noopener noreferrer" 
+                               className="text-primary underline hover:text-primary/80">
+                                Get started on Figma
+                            </a>
+                        </span>
+                    </div>
+
                     {image && (
                       <Button onClick={resetEditor} variant="outline" className="mt-4 w-full">Clear & Reset</Button>
                     )}
