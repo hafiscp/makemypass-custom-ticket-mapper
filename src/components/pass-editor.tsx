@@ -131,7 +131,7 @@ const EventPassEditor = () => {
       });
       setTestData(initialTestData);
     }
-  }, [orientation, jsonConfig]);
+  }, [orientation, jsonConfig, defaultTemplates]);
 
   useEffect(() => {
     if (imageRef.current) {
@@ -157,7 +157,7 @@ const EventPassEditor = () => {
 
   const getCanvasCoordinates = (e: React.MouseEvent | React.TouchEvent) => {
     const canvas = canvasRef.current;
-    if(!canvas) return { x: 0, y: 0, cursor: 'default' };
+    if(!canvas || !e) return { x: 0, y: 0, cursor: 'default' };
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
@@ -410,10 +410,7 @@ const EventPassEditor = () => {
           const charWidth = fontSize * 0.6; // Approximation
           let maxWidth;
 
-          if(dragging?.type === 'content-resize' && dragging?.index === index){
-            const dx = getCanvasCoordinates(dragging.event).x - dragging.startX;
-            maxWidth = Math.max(20, dragging.startWidth + dx);
-          } else if (field.max_len) {
+          if (field.max_len) {
             maxWidth = parseInt(field.max_len) * charWidth;
           } else {
             const metrics = ctx.measureText(textToMeasure);
@@ -634,14 +631,33 @@ const EventPassEditor = () => {
                     <ThemeToggle />
                     {image && (
                       <>
-                        <Button variant={dragMode ? "default" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setDragMode(!dragMode); setPreviewMode(false); if (dragMode) setActiveField(null); }}>
-                            <Move />
-                            {!isMobile && (dragMode ? 'Drag: ON' : 'Drag Mode')}
-                        </Button>
-                        <Button variant={previewMode ? "secondary" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setPreviewMode(!previewMode); setDragMode(false); }}>
-                            <Eye />
-                            {!isMobile && (previewMode ? 'Previewing' : 'Edit Mode')}
-                        </Button>
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button variant={dragMode ? "default" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setDragMode(!dragMode); setPreviewMode(false); if (dragMode) setActiveField(null); }}>
+                                  <Move />
+                                  {!isMobile && (dragMode ? 'Drag: ON' : 'Drag Mode')}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p>{dragMode ? 'Disable Drag Mode' : 'Enable Drag Mode'}</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+
+                        <TooltipProvider>
+                           <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button variant={previewMode ? "secondary" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setPreviewMode(!previewMode); setDragMode(false); }}>
+                                    <Eye />
+                                    {!isMobile && (previewMode ? 'Previewing' : 'Edit Mode')}
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p>{previewMode ? 'Switch to Edit Mode' : 'Switch to Preview Mode'}</p>
+                              </TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
                       </>
                     )}
                 </div>
@@ -795,14 +811,34 @@ const EventPassEditor = () => {
                         <h2 className="text-lg font-semibold flex items-center gap-3"><Eye className="h-5 w-5" /> Preview</h2>
                         {jsonConfig && (
                           <div className="flex gap-2 items-center">
-                            <Button onClick={copyJSON} variant="outline" size={isMobile ? "icon" : "sm"} >
-                              {copied ? <Check /> : <Copy />} 
-                              {!isMobile && (copied ? 'Copied' : 'Copy JSON')}
-                            </Button>
-                            <Button onClick={exportJSON} size={isMobile ? "icon" : "sm"}>
-                              <Download />
-                              {!isMobile && 'Export JSON'}
-                            </Button>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button onClick={copyJSON} variant="outline" size={isMobile ? "icon" : "sm"} >
+                                    {copied ? <Check /> : <Copy />} 
+                                    {!isMobile && (copied ? 'Copied' : 'Copy JSON')}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Copy JSON</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button onClick={exportJSON} size={isMobile ? "icon" : "sm"}>
+                                    <Download />
+                                    {!isMobile && 'Export JSON'}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Export as .json file</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+
                           </div>
                         )}
                       </div>
