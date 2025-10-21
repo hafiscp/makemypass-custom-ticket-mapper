@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'PassForge',
+  title: 'MMP Ticket Editor',
   description: 'Create and preview your event passes with ease.',
 };
 

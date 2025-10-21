@@ -2,7 +2,7 @@ import EventPassEditor from '@/components/pass-editor';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'PassForge | Event Pass Editor',
+  title: 'MMP Ticket Editor | Event Pass Editor',
   description: 'Craft and preview your event passes with ease. Upload your design, position your dynamic data, and export the configuration in seconds.',
 }
 
@@ -13,5 +13,3 @@ export default function Home() {
     </main>
   );
 }
-
-    

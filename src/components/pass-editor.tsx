@@ -425,7 +425,7 @@ const EventPassEditor = () => {
             <div className="flex justify-between items-center h-16">
                 <div className="flex items-center gap-3">
                     <QrCode className="text-primary h-7 w-7" />
-                    <h1 className="text-xl font-bold tracking-tighter">PassForge</h1>
+                    <h1 className="text-xl font-bold tracking-tighter">MMP Ticket Editor</h1>
                 </div>
                 <div className="flex items-center gap-1 sm:gap-2">
                     <Button variant={dragMode ? "default" : "outline"} size={isMobile ? "icon" : "sm"} onClick={() => { setDragMode(!dragMode); setPreviewMode(false); if (dragMode) setActiveField(null); }}>
@@ -624,5 +624,3 @@ const FieldInput = ({ label, ...props }) => (
 );
 
 export default EventPassEditor;
-
-    
