@@ -152,7 +152,7 @@ const EventPassEditor = () => {
         // Check text field resize handle
         if (typeof activeField === 'number' && fieldBounds[activeField]) {
             const bound = fieldBounds[activeField];
-            if (x >= bound.x + bound.width - handleOffset && x <= bound.x + bound.width + handleOffset && y >= bound.y - bound.height / 2 - handleOffset && y <= bound.y - bound.height / 2 + handleOffset) {
+            if (x >= bound.x + bound.width - handleOffset && x <= bound.x + bound.width + handleOffset && y >= bound.y - bound.height - handleOffset && y <= bound.y + handleOffset) {
               cursor = 'ew-resize';
             }
         }
@@ -188,7 +188,7 @@ const EventPassEditor = () => {
     if (typeof activeField === 'number' && fieldBounds[activeField]) {
         const bound = fieldBounds[activeField];
         const handleOffset = RESIZE_HANDLE_SIZE * 1.5;
-        if (x >= bound.x + bound.width - handleOffset && x <= bound.x + bound.width + handleOffset && y >= bound.y - bound.height/2 - handleOffset && y <= bound.y - bound.height/2 + handleOffset) {
+        if (x >= bound.x + bound.width - handleOffset && x <= bound.x + bound.width + handleOffset && y >= bound.y - bound.height - handleOffset && y <= bound.y + handleOffset) {
             setDragging({ type: 'content-resize', index: activeField, startX: x, startWidth: bound.width });
             return;
         }
@@ -233,8 +233,8 @@ const EventPassEditor = () => {
         const updatedConfig = JSON.parse(JSON.stringify(currentConfig));
 
         if (dragging.type === 'content' || dragging.type === 'qr') {
-            const newX = x - dragging.offsetX;
-            const newY = y - dragging.offsetY;
+            let newX = x - dragging.offsetX;
+            let newY = y - dragging.offsetY;
 
             // --- Alignment Guide Logic ---
             const guides: any[] = [];
@@ -242,12 +242,15 @@ const EventPassEditor = () => {
             if (currentBound) {
                 const otherBounds = getAllBounds().filter(b => b.id !== currentBound.id);
                 for (const other of otherBounds) {
-                    if (Math.abs(other.left - currentBound.left) < ALIGNMENT_THRESHOLD) guides.push({type: 'v', x: other.left});
-                    if (Math.abs(other.right - currentBound.right) < ALIGNMENT_THRESHOLD) guides.push({type: 'v', x: other.right});
-                    if (Math.abs(other.cx - currentBound.cx) < ALIGNMENT_THRESHOLD) guides.push({type: 'v', x: other.cx});
-                    if (Math.abs(other.top - currentBound.top) < ALIGNMENT_THRESHOLD) guides.push({type: 'h', y: other.top});
-                    if (Math.abs(other.bottom - currentBound.bottom) < ALIGNMENT_THRESHOLD) guides.push({type: 'h', y: other.bottom});
-                    if (Math.abs(other.cy - currentBound.cy) < ALIGNMENT_THRESHOLD) guides.push({type: 'h', y: other.cy});
+                    // Check horizontal alignment
+                    if (Math.abs(other.top - currentBound.top) < ALIGNMENT_THRESHOLD) { guides.push({type: 'h', y: other.top}); newY = other.top + dragging.offsetY - (currentBound.top - newY); }
+                    if (Math.abs(other.bottom - currentBound.bottom) < ALIGNMENT_THRESHOLD) { guides.push({type: 'h', y: other.bottom}); newY = other.bottom - (currentBound.height - (y - newY));}
+                    if (Math.abs(other.cy - currentBound.cy) < ALIGNMENT_THRESHOLD) { guides.push({type: 'h', y: other.cy}); newY = other.cy - (currentBound.height/2 - (y - newY)); }
+
+                    // Check vertical alignment
+                    if (Math.abs(other.left - currentBound.left) < ALIGNMENT_THRESHOLD) { guides.push({type: 'v', x: other.left}); newX = other.left + dragging.offsetX - (currentBound.left - newX); }
+                    if (Math.abs(other.right - currentBound.right) < ALIGNMENT_THRESHOLD) { guides.push({type: 'v', x: other.right}); newX = other.right - (currentBound.width - (x-newX)); }
+                    if (Math.abs(other.cx - currentBound.cx) < ALIGNMENT_THRESHOLD) { guides.push({type: 'v', x: other.cx}); newX = other.cx - (currentBound.width/2 - (x-newX)); }
                 }
             }
             setAlignmentGuides(guides);
@@ -321,11 +324,14 @@ const EventPassEditor = () => {
     }
 
     if (jsonConfig.content && fieldBounds) {
-        fieldBounds.forEach((bound, index) => {
-            allBounds.push({
-                id: index, type: 'content', left: bound.x, top: bound.y - bound.height, right: bound.x + bound.width, bottom: bound.y,
-                width: bound.width, height: bound.height, cx: bound.x + bound.width / 2, cy: bound.y - bound.height / 2
-            });
+        jsonConfig.content.forEach((field:any, index:number) => {
+            const bound = fieldBounds[index];
+            if (bound) {
+              allBounds.push({
+                  id: index, type: 'content', left: bound.x, top: bound.y - bound.height, right: bound.x + bound.width, bottom: bound.y,
+                  width: bound.width, height: bound.height, cx: bound.x + bound.width / 2, cy: bound.y - bound.height / 2
+              });
+            }
         });
     }
     return allBounds;
@@ -357,7 +363,7 @@ const EventPassEditor = () => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0);
     if (!jsonConfig) return;
-    const bounds: any[] = [];
+    const newFieldBounds: any[] = [];
 
     if (jsonConfig.content && Array.isArray(jsonConfig.content)) {
       jsonConfig.content.forEach((field: any, index: number) => {
@@ -369,30 +375,31 @@ const EventPassEditor = () => {
           ctx.fillStyle = fontColor;
           
           const key = field.text.replace(/[{}]/g, '');
-          const text = previewMode ? (testData[key] || field.text) : field.text;
+          const textToMeasure = previewMode ? (testData[key] || field.text) : field.text;
           const charWidth = fontSize * 0.6; // Approximation
           const maxWidth = parseInt(field.max_len) * charWidth;
           
-          const metrics = ctx.measureText(text);
+          const metrics = ctx.measureText(textToMeasure);
           const currentWidth = Math.min(metrics.width, maxWidth);
-          bounds[index] = { x: x, y: y, width: currentWidth, height: fontSize };
+          newFieldBounds[index] = { x: x, y: y, width: maxWidth, height: fontSize };
           
           // Simple text wrapping logic for preview
           let line = '';
           let textY = y;
-          for (let i = 0; i < text.length; i++) {
-              const testLine = line + text[i];
+          const textToDraw = previewMode ? (testData[key] || field.text) : field.text;
+
+          for (let i = 0; i < textToDraw.length; i++) {
+              const testLine = line + textToDraw[i];
               const testWidth = ctx.measureText(testLine).width;
               if (testWidth > maxWidth && i > 0) {
                   ctx.fillText(line, x, textY);
-                  line = text[i];
+                  line = textToDraw[i];
                   textY += fontSize; 
               } else {
                   line = testLine;
               }
           }
           ctx.fillText(line, x, textY);
-
 
           if (dragMode) {
             const isActive = activeField === index;
@@ -403,19 +410,18 @@ const EventPassEditor = () => {
             ctx.strokeStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(239, 68, 68, 0.7)');
             ctx.lineWidth = isDraggingThis ? strokeWidth + 2 : strokeWidth;
             ctx.setLineDash([6, 6]);
-            ctx.strokeRect(x - 5, y - fontSize - 5, maxWidth + 10, fontSize + 15);
+            ctx.strokeRect(x - 5, y - fontSize - 5, maxWidth + 10, (textY - y) + fontSize + 15);
             ctx.setLineDash([]);
             
             ctx.fillStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(239, 68, 68, 0.7)');
             
-            // Drag handle
             if (isMobile) {
                 ctx.beginPath();
-                ctx.arc(x, y, handleSize / 2, 0, 2 * Math.PI);
+                ctx.arc(x, y - fontSize/2, handleSize / 1.5, 0, 2 * Math.PI);
                 ctx.fill();
             } else {
                 ctx.beginPath();
-                ctx.arc(x, y, 5, 0, 2 * Math.PI);
+                ctx.arc(x, y - fontSize/2, 5, 0, 2 * Math.PI);
                 ctx.fill();
             }
 
@@ -424,8 +430,8 @@ const EventPassEditor = () => {
                 ctx.fillStyle = 'hsl(var(--primary))';
                 ctx.strokeStyle = 'hsl(var(--card))';
                 ctx.lineWidth = 2;
-                ctx.fillRect(x + maxWidth - handleSize / 2, y - fontSize/2 - handleSize/2, handleSize, handleSize);
-                ctx.strokeRect(x + maxWidth - handleSize / 2, y - fontSize/2 - handleSize/2, handleSize, handleSize);
+                ctx.fillRect(x + maxWidth - handleSize / 2, y - handleSize/2, handleSize, handleSize);
+                ctx.strokeRect(x + maxWidth - handleSize / 2, y - handleSize/2, handleSize, handleSize);
             }
           }
         } catch (error) {
@@ -434,7 +440,7 @@ const EventPassEditor = () => {
       });
     }
 
-    setFieldBounds(bounds);
+    setFieldBounds(newFieldBounds);
 
     if (jsonConfig.qr && jsonConfig.qr.position) {
       try {
@@ -463,18 +469,13 @@ const EventPassEditor = () => {
             ctx.textAlign = 'center';
             ctx.fillText('QR', qrX + qrSize/2, qrY + qrSize/2 + 6);
 
-            if (isMobile) {
-              ctx.beginPath();
-              ctx.arc(qrX, qrY, 12, 0, 2 * Math.PI);
-              ctx.fill();
-            } else {
-              ctx.beginPath();
-              ctx.arc(qrX, qrY, 5, 0, 2 * Math.PI);
-              ctx.fill();
-            }
+            const dragHandleSize = isMobile ? 12 : 5;
+            ctx.beginPath();
+            ctx.arc(qrX, qrY, dragHandleSize, 0, 2 * Math.PI);
+            ctx.fill();
             
             if(isActive) {
-                const handleSize = isMobile ? RESIZE_HANDLE_SIZE * 2 : RESIZE_HANDLE_SIZE;
+                const handleSize = isMobile ? RESIZE_HANDLE_SIZE * 1.5 : RESIZE_HANDLE_SIZE;
                 ctx.fillStyle = 'hsl(var(--primary))';
                 ctx.strokeStyle = 'hsl(var(--card))';
                 ctx.lineWidth = 2;
@@ -510,21 +511,21 @@ const EventPassEditor = () => {
     ctx.setLineDash([]);
   };
 
-  const updateFieldProperty = (index: number, property: string, value: string) => {
+  const updateFieldProperty = React.useCallback((index: number, property: string, value: string) => {
     setJsonConfig((currentConfig: any) => {
         const newConfig = JSON.parse(JSON.stringify(currentConfig));
         newConfig.content[index][property] = value;
         return newConfig;
     });
-  };
+  }, []);
 
-  const updateQRProperty = (property: string, value: string) => {
+  const updateQRProperty = React.useCallback((property: string, value: string) => {
     setJsonConfig((currentConfig: any) => {
         const newConfig = JSON.parse(JSON.stringify(currentConfig));
         newConfig.qr[property] = value;
         return newConfig;
     });
-  };
+  }, []);
 
   const exportJSON = () => {
     if(!jsonConfig) return;
@@ -599,7 +600,7 @@ const EventPassEditor = () => {
       </header>
 
       <main className="container mx-auto p-4 mt-6">
-        <div className={`grid grid-cols-1 ${image ? "lg:grid-cols-12" : "justify-center"} gap-8`}>
+        <div className={`grid grid-cols-1 ${image ? "lg:grid-cols-12" : "justify-items-center"} gap-8`}>
           <aside className={`${image ? "lg:col-span-4 xl:col-span-3" : "w-full max-w-md"} space-y-6`}>
               <Accordion type="multiple" defaultValue={['item-1', 'item-2', 'item-3', 'item-4']} className="w-full">
                 <AccordionItem value="item-1">
@@ -753,7 +754,7 @@ const EventPassEditor = () => {
                                 onTouchMove={handleCanvasMouseMove}
                                 onTouchEnd={handleCanvasMouseUp}
                                 className="bg-white shadow-2xl rounded-lg"
-                                style={{ maxWidth: '100%', height: 'auto', maxHeight: '70vh' }}
+                                style={{ maxWidth: '100%', height: 'auto', maxHeight: '70vh', touchAction: 'none' }}
                               />
                           ) : (
                             <div className="text-center text-muted-foreground p-8">
