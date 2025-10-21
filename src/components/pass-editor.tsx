@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Upload, Download, Eye, Copy, Check, Move, ChevronsUpDown, Hash, Settings, QrCode, AlignHorizontalJustifyCenter, AlignVerticalJustifyCenter, AlignHorizontalJustifyStart, AlignHorizontalJustifyEnd, AlignVerticalJustifyStart, AlignVerticalJustifyEnd } from 'lucide-react';
+import { Upload, Download, Eye, Copy, Check, Move, ChevronsUpDown, Hash, Settings, QrCode } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -137,16 +137,24 @@ const EventPassEditor = () => {
     let cursor = 'default';
     if (dragMode) {
         cursor = 'move';
+        const handleOffset = RESIZE_HANDLE_SIZE * 1.5;
 
+        // Check QR resize handles
         if (activeField === 'qr' && jsonConfig.qr) {
             const [qrX, qrY] = jsonConfig.qr.position.split(',').map(Number);
             const qrSize = parseInt(jsonConfig.qr.box_size) * 10;
-            const handleOffset = RESIZE_HANDLE_SIZE * 1.5;
-
             if (x >= qrX - handleOffset && x <= qrX + handleOffset && y >= qrY - handleOffset && y <= qrY + handleOffset) cursor = 'nwse-resize';
             else if (x >= qrX + qrSize - handleOffset && x <= qrX + qrSize + handleOffset && y >= qrY - handleOffset && y <= qrY + handleOffset) cursor = 'nesw-resize';
             else if (x >= qrX - handleOffset && x <= qrX + handleOffset && y >= qrY + qrSize - handleOffset && y <= qrY + qrSize + handleOffset) cursor = 'nesw-resize';
             else if (x >= qrX + qrSize - handleOffset && x <= qrX + qrSize + handleOffset && y >= qrY + qrSize - handleOffset && y <= qrY + qrSize + handleOffset) cursor = 'nwse-resize';
+        }
+
+        // Check text field resize handle
+        if (typeof activeField === 'number' && fieldBounds[activeField]) {
+            const bound = fieldBounds[activeField];
+            if (x >= bound.x + bound.width - handleOffset && x <= bound.x + bound.width + handleOffset && y >= bound.y - bound.height / 2 - handleOffset && y <= bound.y - bound.height / 2 + handleOffset) {
+              cursor = 'ew-resize';
+            }
         }
     }
     return { x, y, cursor };
@@ -154,8 +162,10 @@ const EventPassEditor = () => {
 
   const handleCanvasMouseDown = (e: React.MouseEvent | React.TouchEvent) => {
     if (!dragMode) return;
+    e.preventDefault();
     const { x, y } = getCanvasCoordinates(e);
 
+    // Check for QR resize
     if (jsonConfig.qr) {
         const [qrX, qrY] = jsonConfig.qr.position.split(',').map(Number);
         const qrSize = parseInt(jsonConfig.qr.box_size) * 10;
@@ -174,6 +184,17 @@ const EventPassEditor = () => {
         }
     }
 
+    // Check for text field resize
+    if (typeof activeField === 'number' && fieldBounds[activeField]) {
+        const bound = fieldBounds[activeField];
+        const handleOffset = RESIZE_HANDLE_SIZE * 1.5;
+        if (x >= bound.x + bound.width - handleOffset && x <= bound.x + bound.width + handleOffset && y >= bound.y - bound.height/2 - handleOffset && y <= bound.y - bound.height/2 + handleOffset) {
+            setDragging({ type: 'content-resize', index: activeField, startX: x, startWidth: bound.width });
+            return;
+        }
+    }
+
+    // Check for QR move
     if (jsonConfig.qr) {
       const [qrX, qrY] = jsonConfig.qr.position.split(',').map(Number);
       const qrSize = parseInt(jsonConfig.qr.box_size) * 10;
@@ -184,6 +205,7 @@ const EventPassEditor = () => {
       }
     }
 
+    // Check for text field move
     for (let i = fieldBounds.length - 1; i >= 0; i--) {
       const bound = fieldBounds[i];
       if (x >= bound.x && x <= bound.x + bound.width && y >= bound.y - bound.height && y <= bound.y) {
@@ -203,57 +225,39 @@ const EventPassEditor = () => {
         }
         return;
     }
+    e.preventDefault();
 
     const { x, y } = getCanvasCoordinates(e);
-    let newX, newY;
     
-    if (dragging.type === 'content') {
-        newX = x - dragging.offsetX;
-        newY = y - dragging.offsetY;
-    } else if (dragging.type === 'qr') {
-        newX = x - dragging.offsetX;
-        newY = y - dragging.offsetY;
-    } else if (dragging.type === 'qr-resize') {
-        // Handled below, as it modifies size as well
-    } else {
-        return;
-    }
-
-    // --- Alignment Logic ---
-    let snappedX = newX;
-    let snappedY = newY;
-    const guides: any[] = [];
-    const currentBound = getCurrentDraggingBound();
-
-    if (currentBound) {
-        const otherBounds = getAllBounds().filter(b => b.id !== currentBound.id);
-
-        for (const other of otherBounds) {
-            // X-axis alignment
-            if (Math.abs(other.left - currentBound.left) < ALIGNMENT_THRESHOLD) { snappedX = other.left; guides.push({type: 'v', x: other.left}); }
-            if (Math.abs(other.right - currentBound.right) < ALIGNMENT_THRESHOLD) { snappedX = other.right - currentBound.width; guides.push({type: 'v', x: other.right}); }
-            if (Math.abs(other.cx - currentBound.cx) < ALIGNMENT_THRESHOLD) { snappedX = other.cx - currentBound.width / 2; guides.push({type: 'v', x: other.cx}); }
-            
-            // Y-axis alignment
-            if (Math.abs(other.top - currentBound.top) < ALIGNMENT_THRESHOLD) { snappedY = other.top; guides.push({type: 'h', y: other.top}); }
-            if (Math.abs(other.bottom - currentBound.bottom) < ALIGNMENT_THRESHOLD) { snappedY = other.bottom; guides.push({type: 'h', y: other.bottom}); }
-            if (Math.abs(other.cy - currentBound.cy) < ALIGNMENT_THRESHOLD) { snappedY = other.cy; guides.push({type: 'h', y: other.cy}); }
-        }
-    }
-    setAlignmentGuides(guides);
-
-    // Apply snapped position
-    if (dragging.type === 'content' || dragging.type === 'qr') {
-        newX = snappedX;
-        newY = snappedY;
-    }
-
     setJsonConfig((currentConfig: any) => {
         const updatedConfig = JSON.parse(JSON.stringify(currentConfig));
-        if (dragging.type === 'content') {
-            updatedConfig.content[dragging.index].position = `${Math.round(newX)},${Math.round(newY)}`;
-        } else if (dragging.type === 'qr') {
-            updatedConfig.qr.position = `${Math.round(newX)},${Math.round(newY)}`;
+
+        if (dragging.type === 'content' || dragging.type === 'qr') {
+            const newX = x - dragging.offsetX;
+            const newY = y - dragging.offsetY;
+
+            // --- Alignment Guide Logic ---
+            const guides: any[] = [];
+            const currentBound = getCurrentDraggingBound(newX, newY); // Pass new coords
+            if (currentBound) {
+                const otherBounds = getAllBounds().filter(b => b.id !== currentBound.id);
+                for (const other of otherBounds) {
+                    if (Math.abs(other.left - currentBound.left) < ALIGNMENT_THRESHOLD) guides.push({type: 'v', x: other.left});
+                    if (Math.abs(other.right - currentBound.right) < ALIGNMENT_THRESHOLD) guides.push({type: 'v', x: other.right});
+                    if (Math.abs(other.cx - currentBound.cx) < ALIGNMENT_THRESHOLD) guides.push({type: 'v', x: other.cx});
+                    if (Math.abs(other.top - currentBound.top) < ALIGNMENT_THRESHOLD) guides.push({type: 'h', y: other.top});
+                    if (Math.abs(other.bottom - currentBound.bottom) < ALIGNMENT_THRESHOLD) guides.push({type: 'h', y: other.bottom});
+                    if (Math.abs(other.cy - currentBound.cy) < ALIGNMENT_THRESHOLD) guides.push({type: 'h', y: other.cy});
+                }
+            }
+            setAlignmentGuides(guides);
+
+            if (dragging.type === 'content') {
+                updatedConfig.content[dragging.index].position = `${Math.round(newX)},${Math.round(newY)}`;
+            } else if (dragging.type === 'qr') {
+                updatedConfig.qr.position = `${Math.round(newX)},${Math.round(newY)}`;
+            }
+
         } else if (dragging.type === 'qr-resize') {
             const dx = x - dragging.startX;
             const dy = y - dragging.startY;
@@ -279,6 +283,12 @@ const EventPassEditor = () => {
             }
             updatedConfig.qr.position = `${Math.round(finalNewX)},${Math.round(finalNewY)}`;
             updatedConfig.qr.box_size = (newSize / 10).toFixed(1);
+        } else if (dragging.type === 'content-resize') {
+            const dx = x - dragging.startX;
+            const newWidth = Math.max(20, dragging.startWidth + dx);
+            const field = updatedConfig.content[dragging.index];
+            const charWidth = parseInt(field.font_size) * 0.6; // Approximation
+            field.max_len = Math.round(newWidth / charWidth).toString();
         }
         return updatedConfig;
     });
@@ -301,7 +311,7 @@ const EventPassEditor = () => {
     const allBounds: any[] = [];
     if (!jsonConfig) return allBounds;
 
-    if (jsonConfig.qr) {
+    if (jsonConfig.qr && jsonConfig.qr.position) {
         const [x, y] = jsonConfig.qr.position.split(',').map(Number);
         const size = parseFloat(jsonConfig.qr.box_size) * 10;
         allBounds.push({
@@ -310,7 +320,7 @@ const EventPassEditor = () => {
         });
     }
 
-    if (jsonConfig.content) {
+    if (jsonConfig.content && fieldBounds) {
         fieldBounds.forEach((bound, index) => {
             allBounds.push({
                 id: index, type: 'content', left: bound.x, top: bound.y - bound.height, right: bound.x + bound.width, bottom: bound.y,
@@ -321,14 +331,16 @@ const EventPassEditor = () => {
     return allBounds;
   };
 
-  const getCurrentDraggingBound = () => {
+  const getCurrentDraggingBound = (currentX: number, currentY: number) => {
       if (!dragging) return null;
-      const allBounds = getAllBounds();
       if (dragging.type.startsWith('qr')) {
-          return allBounds.find(b => b.id === 'qr');
+          const size = parseFloat(jsonConfig.qr.box_size) * 10;
+          return { id: 'qr', left: currentX, top: currentY, right: currentX + size, bottom: currentY + size, width: size, height: size, cx: currentX + size/2, cy: currentY + size/2 };
       }
       if (dragging.type === 'content') {
-          return allBounds.find(b => b.id === dragging.index);
+          const bound = fieldBounds[dragging.index];
+          if(!bound) return null;
+          return { id: dragging.index, left: currentX, top: currentY - bound.height, right: currentX + bound.width, bottom: currentY, width: bound.width, height: bound.height, cx: currentX + bound.width/2, cy: currentY - bound.height/2 };
       }
       return null;
   };
@@ -355,26 +367,48 @@ const EventPassEditor = () => {
           const fontColor = getTextColor(field.font_color);
           ctx.font = `bold ${fontSize}px Arial`;
           ctx.fillStyle = fontColor;
+          
           const key = field.text.replace(/[{}]/g, '');
           const text = previewMode ? (testData[key] || field.text) : field.text;
+          const charWidth = fontSize * 0.6; // Approximation
+          const maxWidth = parseInt(field.max_len) * charWidth;
+          
           const metrics = ctx.measureText(text);
-          bounds.push({ x: x, y: y, width: metrics.width, height: fontSize });
-          ctx.fillText(text, x, y);
+          const currentWidth = Math.min(metrics.width, maxWidth);
+          bounds[index] = { x: x, y: y, width: currentWidth, height: fontSize };
+          
+          // Simple text wrapping logic for preview
+          let line = '';
+          let textY = y;
+          for (let i = 0; i < text.length; i++) {
+              const testLine = line + text[i];
+              const testWidth = ctx.measureText(testLine).width;
+              if (testWidth > maxWidth && i > 0) {
+                  ctx.fillText(line, x, textY);
+                  line = text[i];
+                  textY += fontSize; 
+              } else {
+                  line = testLine;
+              }
+          }
+          ctx.fillText(line, x, textY);
+
 
           if (dragMode) {
             const isActive = activeField === index;
             const isDraggingThis = dragging?.type === 'content' && dragging?.index === index;
-            const handleSize = isMobile ? 24 : 10;
+            const handleSize = isMobile ? RESIZE_HANDLE_SIZE * 1.5 : RESIZE_HANDLE_SIZE;
             const strokeWidth = isMobile ? 4 : 2;
 
             ctx.strokeStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(239, 68, 68, 0.7)');
             ctx.lineWidth = isDraggingThis ? strokeWidth + 2 : strokeWidth;
             ctx.setLineDash([6, 6]);
-            ctx.strokeRect(x - 5, y - fontSize - 5, metrics.width + 10, fontSize + 15);
+            ctx.strokeRect(x - 5, y - fontSize - 5, maxWidth + 10, fontSize + 15);
             ctx.setLineDash([]);
             
             ctx.fillStyle = isDraggingThis ? 'hsl(var(--primary))' : (isActive ? 'hsl(var(--accent))' : 'rgba(239, 68, 68, 0.7)');
             
+            // Drag handle
             if (isMobile) {
                 ctx.beginPath();
                 ctx.arc(x, y, handleSize / 2, 0, 2 * Math.PI);
@@ -383,6 +417,15 @@ const EventPassEditor = () => {
                 ctx.beginPath();
                 ctx.arc(x, y, 5, 0, 2 * Math.PI);
                 ctx.fill();
+            }
+
+            // Resize handle
+            if (isActive) {
+                ctx.fillStyle = 'hsl(var(--primary))';
+                ctx.strokeStyle = 'hsl(var(--card))';
+                ctx.lineWidth = 2;
+                ctx.fillRect(x + maxWidth - handleSize / 2, y - fontSize/2 - handleSize/2, handleSize, handleSize);
+                ctx.strokeRect(x + maxWidth - handleSize / 2, y - fontSize/2 - handleSize/2, handleSize, handleSize);
             }
           }
         } catch (error) {
